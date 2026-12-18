@@ -288,37 +288,20 @@ export default function HomePage({
               onChange={(e) => setIdea(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={4}
-              placeholder="What's on your mind? (e.g. enaku oru study app venum students ku useful ah irukanum)"
+              placeholder="What's on your mind? Share your thought or rough idea here..."
               className="w-full p-3.5 sm:p-5 pr-12 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-craft-mainText placeholder:text-craft-mutedText/60 focus:outline-none focus:border-craft-primary focus:ring-2 focus:ring-craft-primary/20 transition-all text-base sm:text-lg leading-relaxed resize-y min-h-[120px]"
             />
-            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col gap-1.5">
-              {idea && (
-                <button
-                  type="button"
-                  onClick={() => setIdea('')}
-                  className="p-1.5 text-craft-mutedText hover:text-craft-mainText bg-craft-surfaceHover rounded-lg transition-colors cursor-pointer"
-                  title="Clear text"
-                  aria-label="Clear text"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-              {supportsSpeech && (
-                <button
-                  type="button"
-                  onClick={toggleVoiceInput}
-                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                    isListening
-                      ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse'
-                      : 'bg-craft-surfaceHover text-craft-mutedText hover:text-craft-primary'
-                  }`}
-                  title={isListening ? 'Stop listening' : 'Speak your idea'}
-                  aria-label="Voice input"
-                >
-                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                </button>
-              )}
-            </div>
+            {idea && (
+              <button
+                type="button"
+                onClick={() => setIdea('')}
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 p-1.5 text-craft-mutedText hover:text-craft-mainText bg-craft-surfaceHover rounded-lg transition-colors cursor-pointer"
+                title="Clear text"
+                aria-label="Clear text"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {/* Quick sample chips */}
@@ -364,23 +347,42 @@ export default function HomePage({
               </span>
             </div>
 
-            <button
-              type="submit"
-              disabled={isGenerating || !idea.trim()}
-              className="w-full sm:w-auto px-6 py-3 bg-craft-primary hover:bg-craft-primaryHover active:scale-[0.98] text-craft-bg font-bold rounded-xl shadow-md transition-all duration-200 flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed select-none min-h-[48px] text-sm sm:text-base cursor-pointer"
-            >
-              {isGenerating ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-craft-bg/30 border-t-craft-bg rounded-full animate-spin"></span>
-                  <span>Shaping your idea...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4 text-craft-bg" />
-                  <span>Shape My Prompt</span>
-                </>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              {supportsSpeech && (
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  className={`px-3.5 py-3 rounded-xl border transition-all flex items-center justify-center gap-1.5 min-h-[48px] active:scale-95 cursor-pointer shrink-0 ${
+                    isListening
+                      ? 'bg-rose-500/20 text-rose-400 border-rose-500/40 animate-pulse'
+                      : 'bg-craft-input hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border-craft-inputBorder'
+                  }`}
+                  title={isListening ? 'Stop listening' : 'Speak your idea'}
+                  aria-label="Voice input"
+                >
+                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  <span className="text-xs font-medium">{isListening ? 'Listening...' : 'Speak'}</span>
+                </button>
               )}
-            </button>
+
+              <button
+                type="submit"
+                disabled={isGenerating || !idea.trim()}
+                className="flex-1 sm:flex-initial px-6 py-3 bg-craft-primary hover:bg-craft-primaryHover active:scale-[0.98] text-craft-bg font-bold rounded-xl shadow-md transition-all duration-200 flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed select-none min-h-[48px] text-sm sm:text-base cursor-pointer"
+              >
+                {isGenerating ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-craft-bg/30 border-t-craft-bg rounded-full animate-spin"></span>
+                    <span>Shaping your idea...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 text-craft-bg" />
+                    <span>Shape My Prompt</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Inline Error with 1-Click Retry */}
