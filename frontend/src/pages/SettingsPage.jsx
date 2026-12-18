@@ -201,24 +201,7 @@ export default function SettingsPage({ addToast }) {
         )}
 
         {/* Status Details Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-4 bg-craft-input rounded-2xl border border-craft-inputBorder">
-            <div className="flex items-center gap-2 text-xs text-craft-mutedText mb-1">
-              <Key className="w-4 h-4 text-craft-primary" />
-              <span>API Key Status</span>
-            </div>
-            <div className="text-sm font-mono text-craft-mainText flex items-center gap-1.5">
-              {settings?.has_api_key ? (
-                <>
-                  <span className="text-craft-accent tracking-widest font-mono">••••••••</span>
-                  <span className="text-xs text-craft-highlight font-sans">(Secure & Active)</span>
-                </>
-              ) : (
-                <span className="text-xs text-rose-400 font-sans">Not Configured</span>
-              )}
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="p-4 bg-craft-input rounded-2xl border border-craft-inputBorder">
             <div className="flex items-center gap-2 text-xs text-craft-mutedText mb-1">
               <Cpu className="w-4 h-4 text-craft-primary" />
