@@ -160,7 +160,7 @@ export default function SettingsPage({ addToast }) {
                 <h3 className="font-serif text-base sm:text-lg text-craft-mainText">Writing Assistant</h3>
                 <span className={`px-2 py-0.5 text-[10px] sm:text-[11px] font-medium rounded-full border ${
                   settings?.configured
-                    ? 'bg-craft-primary/10 border-craft-primary/30 text-craft-highlight'
+                    ? 'bg-craft-success/10 border-craft-success/30 text-craft-success'
                     : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
                 }`}>
                   {settings?.configured ? 'Ready' : 'Needs Setup'}
@@ -186,12 +186,12 @@ export default function SettingsPage({ addToast }) {
         {testResult && (
           <div className={`p-4 rounded-2xl border text-sm animate-fade-in ${
             testResult.success 
-              ? 'bg-craft-card border-craft-cardBorder text-craft-promptText' 
+              ? 'bg-emerald-950/30 border-craft-success/30 text-craft-promptText' 
               : 'bg-rose-950/40 border-rose-800 text-rose-200'
           }`}>
             <div className="flex items-start gap-2.5">
               {testResult.success ? (
-                <CheckCircle2 className="w-5 h-5 text-craft-primary shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-craft-success shrink-0 mt-0.5" />
               ) : (
                 <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
               )}

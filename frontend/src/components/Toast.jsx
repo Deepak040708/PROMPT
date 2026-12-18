@@ -11,17 +11,17 @@ export default function Toast({ toasts, onDismiss }) {
           key={toast.id}
           className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl shadow-2xl border backdrop-blur-md transition-all duration-300 animate-slide-up ${
             toast.type === 'error'
-              ? 'bg-rose-950/90 border-rose-800 text-rose-100'
+              ? 'bg-rose-950/90 border-craft-danger/40 text-rose-100'
               : toast.type === 'success'
-              ? 'bg-craft-card/95 border-craft-cardBorder text-craft-promptText'
+              ? 'bg-emerald-950/90 border-craft-success/40 text-emerald-50'
               : 'bg-craft-surface/95 border-craft-inputBorder text-craft-mainText'
           }`}
         >
           <div className="shrink-0 mt-0.5">
             {toast.type === 'error' ? (
-              <AlertCircle className="w-5 h-5 text-rose-400" />
+              <AlertCircle className="w-5 h-5 text-craft-danger" />
             ) : toast.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-craft-primary" />
+              <CheckCircle2 className="w-5 h-5 text-craft-success" />
             ) : (
               <Info className="w-5 h-5 text-craft-accent" />
             )}

@@ -157,13 +157,13 @@ export default function PromptCard({
             onClick={handleCopy}
             className={`p-2 rounded-xl min-w-[36px] min-h-[36px] flex items-center justify-center active:scale-95 cursor-pointer transition-all ${
               copied
-                ? 'text-craft-primary bg-craft-primary/10 border border-craft-primary/30'
+                ? 'text-craft-success bg-craft-success/15 border border-craft-success/30'
                 : 'text-craft-mutedText hover:text-craft-mainText hover:bg-craft-surfaceHover'
             }`}
             title="Copy prompt"
             aria-label="Copy prompt"
           >
-            {copied ? <Check className="w-4 h-4 text-craft-primary" /> : <Copy className="w-4 h-4 text-craft-mutedText" />}
+            {copied ? <Check className="w-4 h-4 text-craft-success" /> : <Copy className="w-4 h-4 text-craft-mutedText" />}
           </button>
 
           <button
@@ -296,7 +296,7 @@ export default function PromptCard({
             </div>
           </div>
         ) : (
-          <div className="p-3.5 sm:p-4 bg-[#152741] rounded-xl border border-craft-cardBorder text-sm font-sans text-craft-promptText leading-relaxed whitespace-pre-wrap selection:bg-craft-primary/40 selection:text-craft-highlight break-words overflow-x-auto">
+          <div className="p-3.5 sm:p-4 bg-craft-cardInset rounded-xl border border-craft-cardBorder text-sm font-sans text-craft-promptText leading-relaxed whitespace-pre-wrap selection:bg-craft-primary/40 selection:text-craft-highlight break-words overflow-x-auto">
             {prompt.generated_prompt}
           </div>
         )}

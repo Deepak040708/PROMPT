@@ -412,7 +412,7 @@ export default function HomePage({
             <div className="h-5 w-44 bg-craft-surfaceHover rounded-lg animate-pulse"></div>
             <div className="h-7 w-28 bg-craft-surfaceHover rounded-lg animate-pulse"></div>
           </div>
-          <div className="p-4 sm:p-5 bg-[#152741]/80 rounded-xl sm:rounded-2xl border border-craft-cardBorder/40 space-y-2.5">
+          <div className="p-4 sm:p-5 bg-craft-cardInset/80 rounded-xl sm:rounded-2xl border border-craft-cardBorder/40 space-y-2.5">
             <div className="h-3.5 w-3/4 bg-craft-surfaceHover rounded animate-pulse"></div>
             <div className="h-3.5 w-full bg-craft-surfaceHover rounded animate-pulse"></div>
             <div className="h-3.5 w-5/6 bg-craft-surfaceHover rounded animate-pulse"></div>
@@ -426,7 +426,7 @@ export default function HomePage({
         <div ref={resultRef} className="space-y-4 animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif text-xl sm:text-2xl text-craft-mainText flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-craft-accent animate-pulse"></span>
+              <span className="w-2.5 h-2.5 rounded-full bg-craft-success"></span>
               Your Prompt
             </h2>
 
@@ -466,11 +466,11 @@ export default function HomePage({
                   onClick={handleCopy}
                   className={`px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[40px] active:scale-95 cursor-pointer ${
                     copied
-                      ? 'bg-craft-primary/20 text-craft-highlight border border-craft-primary/30'
+                      ? 'bg-craft-success/15 text-craft-success border border-craft-success/30'
                       : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder/60'
                   }`}
                 >
-                  {copied ? <Check className="w-4 h-4 text-craft-primary" /> : <Copy className="w-4 h-4 text-craft-mutedText" />}
+                  {copied ? <Check className="w-4 h-4 text-craft-success" /> : <Copy className="w-4 h-4 text-craft-mutedText" />}
                   <span>{copied ? 'Copied!' : 'Copy'}</span>
                 </button>
 
@@ -566,7 +566,7 @@ export default function HomePage({
                 </div>
               </div>
             ) : (
-              <div className="p-4 sm:p-5 bg-[#152741] rounded-xl sm:rounded-2xl border border-craft-cardBorder/60 text-craft-promptText font-sans text-sm sm:text-[15px] leading-7 whitespace-pre-wrap selection:bg-craft-primary/40 selection:text-craft-highlight select-text overflow-x-auto break-words">
+              <div className="p-4 sm:p-5 bg-craft-cardInset rounded-xl sm:rounded-2xl border border-craft-cardBorder/60 text-craft-promptText font-sans text-sm sm:text-[15px] leading-7 whitespace-pre-wrap selection:bg-craft-primary/40 selection:text-craft-highlight select-text overflow-x-auto break-words">
                 {currentPrompt.generated_prompt}
               </div>
             )}

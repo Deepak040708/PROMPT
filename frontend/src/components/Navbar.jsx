@@ -73,7 +73,7 @@ export default function Navbar({ currentTab, setCurrentTab, savedCount = 0 }) {
       {/* Mobile Bottom Navigation Bar (Visible only on mobile screens < 640px) */}
       <nav 
         aria-label="Mobile Navigation" 
-        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0C1728]/95 backdrop-blur-xl border-t border-craft-cardBorder/80 px-2 py-1 flex items-center justify-around shadow-2xl"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-craft-bg/95 backdrop-blur-xl border-t border-craft-cardBorder/80 px-2 py-1 flex items-center justify-around shadow-2xl"
         style={{ paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))' }}
       >
         {navItems.map((item) => {
