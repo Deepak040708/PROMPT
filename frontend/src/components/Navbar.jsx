@@ -27,12 +27,9 @@ export default function Navbar({ currentTab, setCurrentTab, savedCount = 0 }) {
                 <span className="font-serif text-lg sm:text-xl tracking-wide text-craft-mainText group-hover:text-craft-accent transition-colors">
                   PromptCraft
                 </span>
-                <span className="px-1.5 py-0.5 text-[9px] sm:text-[10px] uppercase tracking-wider font-mono font-semibold bg-craft-card text-craft-primary border border-craft-cardBorder/60 rounded-full">
-                  AI Architect
-                </span>
               </div>
               <p className="text-[10px] sm:text-[11px] text-craft-mutedText hidden sm:block">
-                Precision Prompt Engineering
+                Your writing &amp; thinking partner
               </p>
             </div>
           </div>

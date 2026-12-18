@@ -72,9 +72,9 @@ export default function SavedPage({
       setPrompts((prev) => prev.filter((p) => p.id !== prompt.id));
       setTotal((prev) => Math.max(0, prev - 1));
       if (onPromptUpdated) onPromptUpdated(res);
-      addToast('Prompt removed from bookmarks.', 'success');
+      addToast('Removed from favorites.', 'success');
     } catch {
-      addToast('Failed to update bookmark state.', 'error');
+      addToast("Couldn't update your bookmark right now.", 'error');
     }
   };
 
@@ -84,7 +84,7 @@ export default function SavedPage({
       prev.map((p) => (p.id === res.id ? res : p))
     );
     if (onPromptUpdated) onPromptUpdated(res);
-    addToast('Prompt changes saved!', 'success');
+    addToast('Saved your edits.', 'success');
   };
 
   const handleRegenerate = async (prompt) => {
@@ -94,9 +94,9 @@ export default function SavedPage({
         prev.map((p) => (p.id === res.id ? res : p))
       );
       if (onPromptUpdated) onPromptUpdated(res);
-      addToast('Alternative prompt generated!', 'success');
+      addToast("Here's a fresh take!", 'success');
     } catch {
-      addToast('Failed to regenerate prompt.', 'error');
+      addToast("Couldn't refresh right now. Please try again.", 'error');
     }
   };
 
@@ -108,10 +108,10 @@ export default function SavedPage({
       setPrompts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
       setTotal((prev) => Math.max(0, prev - 1));
       if (onPromptDeleted) onPromptDeleted(deleteTarget.id);
-      addToast('Prompt deleted successfully.', 'success');
+      addToast('Removed from saved prompts.', 'success');
       setDeleteTarget(null);
     } catch {
-      addToast('Failed to delete prompt.', 'error');
+      addToast("Couldn't remove that prompt. Please try again.", 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -127,7 +127,7 @@ export default function SavedPage({
             <span>Saved Prompts</span>
           </h1>
           <p className="text-xs sm:text-sm text-craft-mutedText mt-1">
-            Your curated collection of high-value prompts ready for immediate use.
+            Your favorite prompts, kept close at hand whenever you need them.
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -136,17 +136,17 @@ export default function SavedPage({
               type="button"
               onClick={() => {
                 downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft Saved Prompts');
-                addToast(`Exported ${prompts.length} saved prompt(s) to Markdown!`, 'success');
+                addToast(`Downloaded ${prompts.length} saved prompt(s) as Markdown.`, 'success');
               }}
               className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-              title="Export saved prompts as Markdown"
+              title="Download saved prompts as Markdown"
             >
               <Download className="w-3.5 h-3.5 text-craft-accent" />
-              <span>Export .md</span>
+              <span>Download all</span>
             </button>
           )}
-          <div className="text-xs font-mono text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl font-semibold">
-            {total} bookmarks
+          <div className="text-xs text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl font-semibold">
+            {total} saved
           </div>
         </div>
       </div>
@@ -158,7 +158,7 @@ export default function SavedPage({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search within saved prompts..."
+          placeholder="Search your saved prompts..."
           className="w-full pl-10 sm:pl-11 pr-10 py-2.5 sm:py-3 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-base sm:text-sm text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-accent focus:ring-2 focus:ring-craft-accent/20 transition-all"
         />
         {search && (
@@ -175,7 +175,7 @@ export default function SavedPage({
       {loading ? (
         <div className="py-16 text-center space-y-3">
           <RefreshCw className="w-6 h-6 text-craft-accent animate-spin mx-auto" />
-          <p className="text-sm text-craft-mutedText font-mono">Loading saved prompts...</p>
+          <p className="text-sm text-craft-mutedText">Loading your favorites...</p>
         </div>
       ) : prompts.length === 0 ? (
         <div className="p-12 text-center bg-craft-surface/60 border border-craft-inputBorder rounded-3xl space-y-4">
@@ -185,13 +185,13 @@ export default function SavedPage({
           <h3 className="font-serif text-lg text-craft-mainText">No saved prompts yet</h3>
           <p className="text-sm text-craft-mutedText max-w-sm mx-auto leading-relaxed">
             {search
-              ? `No saved prompts match "${search}".`
-              : 'Click the bookmark icon on any prompt card to save it into your permanent collection.'}
+              ? `No saved prompts matched "${search}".`
+              : 'Tap the bookmark icon on any prompt you like to keep it here for quick access.'}
           </p>
           {!search && (
             <button
               onClick={() => navigateToTab('home')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-craft-primary hover:bg-craft-primaryHover text-craft-bg text-xs font-semibold rounded-xl transition-all shadow-sm"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-craft-primary hover:bg-craft-primaryHover text-craft-bg text-xs font-semibold rounded-xl transition-all shadow-sm cursor-pointer active:scale-95"
             >
               <Sparkles className="w-4 h-4 text-craft-bg" />
               <span>Create Your First Prompt</span>
@@ -204,7 +204,7 @@ export default function SavedPage({
             <PromptCard
               key={p.id}
               prompt={p}
-              onCopy={() => addToast('Prompt copied to clipboard!', 'success')}
+              onCopy={() => addToast('Copied! Ready to paste anywhere.', 'success')}
               onSaveToggle={handleSaveToggle}
               onRegenerate={handleRegenerate}
               onDeleteRequest={(item) => setDeleteTarget(item)}

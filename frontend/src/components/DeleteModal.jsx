@@ -28,21 +28,21 @@ export default function DeleteModal({ isOpen, onClose, onConfirm, promptTitle, i
           </div>
           <div className="flex-1">
             <h3 id="modal-title" className="font-serif text-xl font-bold text-craft-mainText">
-              Delete Prompt
+              Remove this prompt?
             </h3>
             <p className="mt-2 text-sm text-craft-mutedText leading-relaxed">
-              Are you sure you want to permanently delete this prompt from your history?
+              This will remove it from your history on this device.
             </p>
             {promptTitle && (
-              <div className="mt-3 p-3 bg-craft-surface rounded-lg border border-craft-inputBorder text-xs font-mono text-craft-mutedText line-clamp-2">
-                "{promptTitle}"
+              <div className="mt-3 p-3 bg-craft-surface rounded-lg border border-craft-inputBorder text-xs text-craft-mutedText italic line-clamp-2">
+                &ldquo;{promptTitle}&rdquo;
               </div>
             )}
           </div>
           <button
             onClick={onClose}
             disabled={isDeleting}
-            className="text-craft-mutedText hover:text-craft-mainText transition-colors p-1"
+            className="text-craft-mutedText hover:text-craft-mainText transition-colors p-1 cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -54,23 +54,23 @@ export default function DeleteModal({ isOpen, onClose, onConfirm, promptTitle, i
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="px-4 py-2 text-sm font-medium text-craft-mutedText hover:text-craft-mainText bg-craft-surface hover:bg-craft-surfaceHover border border-craft-inputBorder rounded-xl transition-all disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium text-craft-mutedText hover:text-craft-mainText bg-craft-surface hover:bg-craft-surfaceHover border border-craft-inputBorder rounded-xl transition-all disabled:opacity-50 cursor-pointer"
           >
-            Cancel
+            Keep it
           </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={isDeleting}
-            className="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-500 rounded-xl shadow-md transition-all disabled:opacity-50 flex items-center gap-2"
+            className="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-500 rounded-xl shadow-md transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
             {isDeleting ? (
               <>
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                <span>Deleting...</span>
+                <span>Removing...</span>
               </>
             ) : (
-              'Confirm Delete'
+              'Remove'
             )}
           </button>
         </div>

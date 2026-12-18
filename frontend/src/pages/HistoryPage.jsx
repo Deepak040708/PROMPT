@@ -80,9 +80,9 @@ export default function HistoryPage({
         prev.map((p) => (p.id === res.id ? res : p))
       );
       if (onPromptUpdated) onPromptUpdated(res);
-      addToast(res.is_saved ? 'Prompt saved to bookmarks!' : 'Prompt removed from bookmarks.', 'success');
+      addToast(res.is_saved ? 'Saved to your favorites.' : 'Removed from favorites.', 'success');
     } catch {
-      addToast('Failed to update bookmark state.', 'error');
+      addToast("Couldn't update your bookmark right now.", 'error');
     }
   };
 
@@ -93,9 +93,9 @@ export default function HistoryPage({
         prev.map((p) => (p.id === res.id ? res : p))
       );
       if (onPromptUpdated) onPromptUpdated(res);
-      addToast('Alternative prompt generated!', 'success');
+      addToast("Here's a fresh take!", 'success');
     } catch {
-      addToast('Failed to regenerate prompt.', 'error');
+      addToast("Couldn't refresh right now. Please try again.", 'error');
     }
   };
 
@@ -105,7 +105,7 @@ export default function HistoryPage({
       prev.map((p) => (p.id === res.id ? res : p))
     );
     if (onPromptUpdated) onPromptUpdated(res);
-    addToast('Prompt changes saved!', 'success');
+    addToast('Saved your edits.', 'success');
   };
 
   const confirmDelete = async () => {
@@ -116,10 +116,10 @@ export default function HistoryPage({
       setPrompts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
       setTotal((prev) => Math.max(0, prev - 1));
       if (onPromptDeleted) onPromptDeleted(deleteTarget.id);
-      addToast('Prompt deleted successfully.', 'success');
+      addToast('Removed from history.', 'success');
       setDeleteTarget(null);
     } catch {
-      addToast('Failed to delete prompt.', 'error');
+      addToast("Couldn't remove that prompt. Please try again.", 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -132,10 +132,10 @@ export default function HistoryPage({
         <div>
           <h1 className="font-serif text-2xl sm:text-4xl text-craft-mainText flex items-center gap-2.5 sm:gap-3">
             <HistoryIcon className="w-6 h-6 sm:w-8 sm:h-8 text-craft-primary" />
-            <span>Prompt History</span>
+            <span>Your History</span>
           </h1>
           <p className="text-xs sm:text-sm text-craft-mutedText mt-1">
-            Browse, search, edit, or regenerate your previous prompts.
+            Everything you&apos;ve created on this device — search, tweak, or revisit anytime.
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -144,17 +144,17 @@ export default function HistoryPage({
               type="button"
               onClick={() => {
                 downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft History');
-                addToast(`Exported ${prompts.length} prompt(s) to Markdown!`, 'success');
+                addToast(`Downloaded ${prompts.length} prompt(s) as Markdown.`, 'success');
               }}
               className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-              title="Export visible history as Markdown"
+              title="Download visible history as Markdown"
             >
               <Download className="w-3.5 h-3.5 text-craft-primary" />
-              <span>Export .md</span>
+              <span>Download all</span>
             </button>
           )}
-          <div className="text-xs font-mono text-craft-mutedText px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl">
-            {total} total records
+          <div className="text-xs text-craft-mutedText px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl">
+            {total} {total === 1 ? 'prompt' : 'prompts'}
           </div>
         </div>
       </div>
@@ -167,7 +167,7 @@ export default function HistoryPage({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search prompts by keyword or idea..."
+            placeholder="Search your past ideas or prompts..."
             className="w-full pl-10 sm:pl-11 pr-10 py-2.5 sm:py-3 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-base sm:text-sm text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-primary focus:ring-2 focus:ring-craft-primary/20 transition-all"
           />
           {search && (
@@ -190,7 +190,7 @@ export default function HistoryPage({
                 : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mutedText border border-craft-inputBorder'
             }`}
           >
-            All Prompts
+            All
           </button>
           <button
             onClick={() => setSavedFilter(true)}
@@ -201,7 +201,7 @@ export default function HistoryPage({
             }`}
           >
             <Bookmark className="w-3.5 h-3.5" />
-            <span>Saved Only</span>
+            <span>Saved</span>
           </button>
         </div>
       </div>
@@ -210,18 +210,18 @@ export default function HistoryPage({
       {loading ? (
         <div className="py-16 text-center space-y-3">
           <RefreshCw className="w-6 h-6 text-craft-primary animate-spin mx-auto" />
-          <p className="text-sm text-craft-mutedText font-mono">Loading prompt history...</p>
+          <p className="text-sm text-craft-mutedText">Loading your history...</p>
         </div>
       ) : prompts.length === 0 ? (
         <div className="p-12 text-center bg-craft-surface/60 border border-craft-inputBorder rounded-3xl space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-craft-card border border-craft-cardBorder flex items-center justify-center mx-auto text-craft-mutedText">
             <HistoryIcon className="w-6 h-6 text-craft-primary" />
           </div>
-          <h3 className="font-serif text-lg text-craft-mainText">No prompts found</h3>
+          <h3 className="font-serif text-lg text-craft-mainText">Nothing here yet</h3>
           <p className="text-sm text-craft-mutedText max-w-sm mx-auto leading-relaxed">
             {search
-              ? `No prompts matched your search query "${search}". Try searching for another keyword.`
-              : 'You have not generated any prompts yet. Head over to the Create tab to start!'}
+              ? `No prompts matched "${search}". Try another keyword.`
+              : 'Once you shape a prompt, it will stay right here on this device so you can revisit it anytime.'}
           </p>
           {!search && navigateToTab && (
             <button
@@ -240,7 +240,7 @@ export default function HistoryPage({
             <PromptCard
               key={p.id}
               prompt={p}
-              onCopy={() => addToast('Prompt copied to clipboard!', 'success')}
+              onCopy={() => addToast('Copied! Ready to paste anywhere.', 'success')}
               onSaveToggle={handleSaveToggle}
               onRegenerate={handleRegenerate}
               onDeleteRequest={(item) => setDeleteTarget(item)}

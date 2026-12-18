@@ -6,7 +6,7 @@ import HistoryPage from './pages/HistoryPage';
 import SavedPage from './pages/SavedPage';
 import SettingsPage from './pages/SettingsPage';
 import { api } from './api/client';
-import { Sparkles, Terminal, Database, ShieldCheck } from 'lucide-react';
+import { Sparkles, Lock } from 'lucide-react';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState('home');
@@ -111,30 +111,18 @@ export default function App() {
         )}
       </main>
 
-      {/* Modern Refined Footer */}
+      {/* Warm Human Footer */}
       <footer className="mb-16 sm:mb-0 border-t border-craft-borderSubtle bg-craft-surface/60 py-6 sm:py-8 text-xs text-craft-mutedText">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-craft-accent" />
-            <span className="font-bold text-craft-mainText">PromptCraft</span>
-            <span className="text-craft-mutedText">— Intelligent AI Prompt Architecture</span>
+            <span className="font-semibold text-craft-mainText">PromptCraft</span>
+            <span className="text-craft-mutedText">— Turn rough ideas into clear words</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-craft-mutedText font-mono text-[11px]">
-            <span className="flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-craft-primary" />
-              <span>FastAPI + Vite</span>
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1.5">
-              <Database className="w-3.5 h-3.5 text-craft-primary" />
-              <span>SQLite Persistence</span>
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-craft-primary" />
-              <span>Gemini Engine</span>
-            </span>
+          <div className="flex items-center gap-2 text-craft-mutedText text-xs">
+            <Lock className="w-3.5 h-3.5 text-craft-primary" />
+            <span>Private to this device</span>
           </div>
         </div>
       </footer>

@@ -18,27 +18,27 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { downloadPromptAsMarkdown, estimateTokens } from '../utils/exportPrompt';
+import { downloadPromptAsMarkdown } from '../utils/exportPrompt';
 
 const REFINE_PRESETS = [
   {
     id: 'concise',
-    label: '⚡ Concise',
+    label: '⚡ Shorter',
     instruction: 'Make the generated prompt much more concise, punchy, and direct while preserving every core requirement.'
   },
   {
     id: 'step-by-step',
-    label: '📐 Step-by-Step',
+    label: '📐 Step by step',
     instruction: 'Restructure the generated prompt into clear, numbered sequential execution phases with checklists.'
   },
   {
     id: 'technical',
-    label: '💻 Technical Spec',
+    label: '💻 More detailed',
     instruction: 'Add deeper software engineering specifics, edge-case handling, data modeling, and architecture considerations.'
   },
   {
     id: 'beginner',
-    label: '🌱 Beginner-Friendly',
+    label: '🌱 Simpler',
     instruction: 'Simplify jargon and frame the prompt with clear guidance, examples, and accessible language.'
   }
 ];
@@ -116,7 +116,7 @@ export default function HomePage({
     };
     recognition.onerror = () => {
       setIsListening(false);
-      addToast('Could not capture voice input. Please check microphone permissions.', 'error');
+      addToast('Could not hear you clearly. Please check microphone permissions.', 'error');
     };
     recognition.onend = () => setIsListening(false);
 
@@ -130,7 +130,7 @@ export default function HomePage({
 
     const trimmed = idea.trim();
     if (!trimmed) {
-      addToast('Please enter an idea before generating a prompt.', 'error');
+      addToast('Write a quick thought first so we have something to work with.', 'error');
       return;
     }
 
@@ -141,12 +141,12 @@ export default function HomePage({
       setCurrentPrompt(result);
       setEditText(result.generated_prompt);
       setIsEditing(false);
-      addToast('Prompt crafted successfully!', 'success');
+      addToast('Got it! Your prompt is ready.', 'success');
       setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 120);
     } catch (err) {
-      const msg = err.message || 'Failed to generate prompt. Please retry in a moment.';
+      const msg = err.message || "Something didn't go through. Please try again in a moment.";
       setGenerationError(msg);
       addToast(msg, 'error');
     } finally {
@@ -171,12 +171,12 @@ export default function HomePage({
       if (instruction) {
         setShowCustomRefine(false);
         setCustomInstruction('');
-        addToast('Prompt refined successfully!', 'success');
+        addToast('Updated your prompt!', 'success');
       } else {
-        addToast('Alternative prompt generated!', 'success');
+        addToast("Here's a fresh take!", 'success');
       }
     } catch (err) {
-      addToast(err.message || 'Failed to regenerate prompt.', 'error');
+      addToast(err.message || "Couldn't refresh right now. Please try again.", 'error');
     } finally {
       setIsRegenerating(false);
       setActiveRefineLabel(null);
@@ -196,10 +196,10 @@ export default function HomePage({
     const success = await copyTextToClipboard(textToCopy);
     if (success) {
       setCopied(true);
-      addToast('Prompt copied to clipboard!', 'success');
+      addToast('Copied! Ready to paste anywhere.', 'success');
       setTimeout(() => setCopied(false), 2000);
     } else {
-      addToast('Could not access clipboard automatically. Please copy manually.', 'error');
+      addToast('Could not copy automatically — please select and copy the text.', 'error');
     }
   };
 
@@ -209,7 +209,7 @@ export default function HomePage({
       ? { ...currentPrompt, generated_prompt: editText }
       : currentPrompt;
     downloadPromptAsMarkdown(promptSnapshot);
-    addToast('Prompt downloaded as Markdown (.md)', 'success');
+    addToast('Downloaded as a Markdown file.', 'success');
   };
 
   const handleSaveToggle = async () => {
@@ -220,11 +220,11 @@ export default function HomePage({
       setCurrentPrompt(updated);
       if (onPromptUpdated) onPromptUpdated(updated);
       addToast(
-        updated.is_saved ? 'Prompt saved to bookmarks!' : 'Prompt removed from bookmarks.',
+        updated.is_saved ? 'Saved to your favorites.' : 'Removed from favorites.',
         'success'
       );
     } catch {
-      addToast('Failed to update bookmark state.', 'error');
+      addToast("Couldn't update your bookmark right now.", 'error');
     } finally {
       setIsTogglingSave(false);
     }
@@ -238,9 +238,9 @@ export default function HomePage({
       setCurrentPrompt(updated);
       if (onPromptUpdated) onPromptUpdated(updated);
       setIsEditing(false);
-      addToast('Changes saved successfully!', 'success');
+      addToast('Saved your edits.', 'success');
     } catch {
-      addToast('Failed to save changes.', 'error');
+      addToast("Couldn't save your changes. Please try again.", 'error');
     } finally {
       setIsSavingEdit(false);
     }
@@ -259,24 +259,23 @@ export default function HomePage({
   const promptWordCount = currentPrompt?.generated_prompt
     ? currentPrompt.generated_prompt.trim().split(/\s+/).length
     : 0;
-  const promptTokens = estimateTokens(currentPrompt?.generated_prompt || '');
 
   return (
     <div className="max-w-4xl mx-auto px-3.5 sm:px-6 py-4 sm:py-10 space-y-6 sm:space-y-8">
       {/* Hero Section */}
       <div className="text-center space-y-3 sm:space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-craft-surface border border-craft-cardBorder text-craft-accent text-[11px] sm:text-xs font-mono font-medium tracking-wide">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-craft-surface border border-craft-cardBorder text-craft-accent text-xs font-medium">
           <Sparkles className="w-3.5 h-3.5 text-craft-accent" />
-          <span>AI Prompt Engineering</span>
+          <span>Write naturally, get clarity</span>
         </div>
         <h1 className="font-serif text-2xl sm:text-4xl md:text-5xl text-craft-mainText leading-tight tracking-normal">
           Turn rough thoughts into <br className="hidden sm:inline" />
           <span className="text-craft-accent italic">
-            precision AI prompts
+            clear, ready-to-use prompts
           </span>
         </h1>
         <p className="max-w-2xl mx-auto text-xs sm:text-base text-craft-mutedText leading-relaxed px-1">
-          Enter an idea in any language, Thanglish, or casual phrasing. PromptCraft analyzes your intent, preserves your constraints, and outputs structured, high-impact prompts ready for AI tools.
+          Type the way you naturally think — in English, Tamil, Thanglish, or quick shorthand. We&apos;ll shape it into a well-written prompt you can use with any AI tool.
         </p>
       </div>
 
@@ -298,8 +297,8 @@ export default function HomePage({
                   type="button"
                   onClick={() => setIdea('')}
                   className="p-1.5 text-craft-mutedText hover:text-craft-mainText bg-craft-surfaceHover rounded-lg transition-colors cursor-pointer"
-                  title="Clear input"
-                  aria-label="Clear input"
+                  title="Clear text"
+                  aria-label="Clear text"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -313,7 +312,7 @@ export default function HomePage({
                       ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse'
                       : 'bg-craft-surfaceHover text-craft-mutedText hover:text-craft-primary'
                   }`}
-                  title={isListening ? 'Stop voice dictation' : 'Dictate idea with voice'}
+                  title={isListening ? 'Stop listening' : 'Speak your idea'}
                   aria-label="Voice input"
                 >
                   {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -324,40 +323,44 @@ export default function HomePage({
 
           {/* Quick sample chips */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 text-xs">
-            <span className="text-craft-mutedText font-medium text-[11px] sm:text-xs">Try:</span>
+            <span className="text-craft-mutedText font-medium text-[11px] sm:text-xs">Try an example:</span>
             <button
               type="button"
               onClick={() => setSampleIdea('enaku oru study app venum students ku useful ah irukanum')}
               className="px-2.5 py-1.5 bg-craft-surfaceHover hover:bg-craft-surfaceActive active:scale-95 border border-craft-inputBorder rounded-lg text-craft-mutedText hover:text-craft-mainText transition-all text-[11px] sm:text-xs min-h-[32px] flex items-center cursor-pointer"
             >
-              🎓 Student Study App
+              🎓 Study app for students
             </button>
             <button
               type="button"
               onClick={() => setSampleIdea('Create an automated customer support triage system that tags urgent tickets')}
               className="px-2.5 py-1.5 bg-craft-surfaceHover hover:bg-craft-surfaceActive active:scale-95 border border-craft-inputBorder rounded-lg text-craft-mutedText hover:text-craft-mainText transition-all text-[11px] sm:text-xs min-h-[32px] flex items-center cursor-pointer"
             >
-              ⚡ Support Ticket Triage
+              ⚡ Organize customer support
             </button>
             <button
               type="button"
               onClick={() => setSampleIdea('oru personal finance budget tracker thevai, monthly savings target maintain panna')}
               className="px-2.5 py-1.5 bg-craft-surfaceHover hover:bg-craft-surfaceActive active:scale-95 border border-craft-inputBorder rounded-lg text-craft-mutedText hover:text-craft-mainText transition-all text-[11px] sm:text-xs min-h-[32px] flex items-center cursor-pointer"
             >
-              💰 Monthly Budget Tracker
+              💰 Simple monthly budget
             </button>
           </div>
 
           {/* Toolbar: Counter & Generate Button */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-craft-inputBorder/80">
-            <div className="flex items-center justify-between sm:justify-start gap-3 text-xs text-craft-mutedText font-mono">
-              <span className={charCount > 5000 ? 'text-craft-accent' : ''}>
-                {charCount.toLocaleString()} chars
+            <div className="flex items-center justify-between sm:justify-start gap-2.5 text-xs text-craft-mutedText">
+              <span>
+                {wordCount} {wordCount === 1 ? 'word' : 'words'}
               </span>
-              <span>•</span>
-              <span>{wordCount} words</span>
+              {charCount > 4000 && (
+                <>
+                  <span>•</span>
+                  <span className="text-craft-accent">{charCount.toLocaleString()} characters</span>
+                </>
+              )}
               <span className="hidden sm:inline-block text-craft-mutedText/60">
-                (Press Ctrl + Enter to generate)
+                • Press Ctrl + Enter
               </span>
             </div>
 
@@ -369,12 +372,12 @@ export default function HomePage({
               {isGenerating ? (
                 <>
                   <span className="w-4 h-4 border-2 border-craft-bg/30 border-t-craft-bg rounded-full animate-spin"></span>
-                  <span>Architecting Prompt...</span>
+                  <span>Shaping your idea...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 text-craft-bg" />
-                  <span>Generate Prompt</span>
+                  <span>Shape My Prompt</span>
                 </>
               )}
             </button>
@@ -393,7 +396,7 @@ export default function HomePage({
                 disabled={isGenerating}
                 className="px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 text-rose-100 border border-rose-500/30 rounded-lg font-medium transition-all shrink-0 cursor-pointer disabled:opacity-50"
               >
-                Retry Now
+                Try Again
               </button>
             </div>
           )}
@@ -416,24 +419,23 @@ export default function HomePage({
         </div>
       )}
 
-      {/* Generated Result Card (Deep Slate Blue #1C3150 with #365477 Border) */}
+      {/* Generated Result Card */}
       {!isGenerating && currentPrompt && (
         <div ref={resultRef} className="space-y-4 animate-fade-in">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif text-xl sm:text-2xl text-craft-mainText flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-craft-accent animate-pulse"></span>
-              Generated Prompt
+              Your Prompt
             </h2>
 
-            {/* Detected Language & Length Metrics */}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               {currentPrompt.language_detected && (
                 <span className="px-2.5 py-1 rounded-full bg-craft-surface border border-craft-cardBorder text-craft-highlight">
                   {currentPrompt.language_detected}
                 </span>
               )}
               <span className="px-2.5 py-1 rounded-full bg-craft-surface border border-craft-inputBorder text-craft-mutedText">
-                {promptWordCount} words • ~{promptTokens} tokens
+                {promptWordCount} words
               </span>
             </div>
           </div>
@@ -443,7 +445,7 @@ export default function HomePage({
             <div className="p-3.5 sm:p-4 bg-craft-surface border border-craft-accent/30 rounded-2xl flex items-start gap-3 text-craft-mainText text-sm">
               <HelpCircle className="w-5 h-5 text-craft-accent shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-semibold text-craft-accent font-serif text-base">Clarification Question</p>
+                <p className="font-semibold text-craft-accent font-serif text-base">A quick question to sharpen this</p>
                 <p className="leading-relaxed text-xs sm:text-sm text-craft-mutedText">{currentPrompt.clarification_question}</p>
               </div>
             </div>
@@ -452,8 +454,8 @@ export default function HomePage({
           <div className="bg-craft-card border border-craft-cardBorder rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xl space-y-4">
             {/* Action Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-craft-cardBorder/60">
-              <div className="text-[11px] sm:text-xs text-craft-mutedText font-mono font-medium">
-                Ready for ChatGPT, Claude, Gemini, Copilot
+              <div className="text-xs text-craft-mutedText font-medium">
+                Ready to copy and paste anywhere
               </div>
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                 {/* Copy Button */}
@@ -470,15 +472,15 @@ export default function HomePage({
                   <span>{copied ? 'Copied!' : 'Copy'}</span>
                 </button>
 
-                {/* Download .md Button */}
+                {/* Download Button */}
                 <button
                   type="button"
                   onClick={handleDownload}
                   className="px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-craft-surface hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder/60 transition-all flex items-center justify-center gap-1.5 min-h-[40px] active:scale-95 cursor-pointer"
-                  title="Download as Markdown (.md)"
+                  title="Download prompt as a Markdown file"
                 >
                   <Download className="w-4 h-4 text-craft-mutedText" />
-                  <span>Export .md</span>
+                  <span>Download</span>
                 </button>
 
                 {/* Edit Toggle */}
@@ -500,16 +502,16 @@ export default function HomePage({
                   <span>{isEditing ? 'Editing' : 'Edit'}</span>
                 </button>
 
-                {/* Regenerate Button */}
+                {/* Try Another Button */}
                 <button
                   type="button"
                   onClick={() => handleRegenerate(null, 'regenerate')}
                   disabled={isRegenerating}
                   className="px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-craft-surface hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder/60 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 min-h-[40px] active:scale-95 cursor-pointer"
-                  title="Generate alternative variation"
+                  title="Try a fresh version"
                 >
                   <RotateCw className={`w-4 h-4 text-craft-primary ${isRegenerating && activeRefineLabel === 'regenerate' ? 'animate-spin' : ''}`} />
-                  <span>{isRegenerating && activeRefineLabel === 'regenerate' ? 'Working...' : 'Regenerate'}</span>
+                  <span>{isRegenerating && activeRefineLabel === 'regenerate' ? 'Refreshing...' : 'Try Another'}</span>
                 </button>
 
                 {/* Save Toggle */}
@@ -529,14 +531,14 @@ export default function HomePage({
               </div>
             </div>
 
-            {/* Prompt Content Area */}
+            {/* Prompt Content Area (Warm readable typography) */}
             {isEditing ? (
               <div className="space-y-3">
                 <textarea
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
                   rows={8}
-                  className="w-full p-3.5 sm:p-4 bg-craft-surface border border-craft-primary/50 rounded-xl sm:rounded-2xl text-base sm:text-sm font-mono text-craft-promptText leading-relaxed focus:outline-none focus:ring-2 focus:ring-craft-primary/20 transition-all resize-y"
+                  className="w-full p-3.5 sm:p-4 bg-craft-surface border border-craft-primary/50 rounded-xl sm:rounded-2xl text-base sm:text-sm font-sans text-craft-promptText leading-relaxed focus:outline-none focus:ring-2 focus:ring-craft-primary/20 transition-all resize-y"
                 />
                 <div className="flex items-center justify-end gap-2">
                   <button
@@ -562,7 +564,7 @@ export default function HomePage({
                 </div>
               </div>
             ) : (
-              <div className="p-4 sm:p-5 bg-[#152741] rounded-xl sm:rounded-2xl border border-craft-cardBorder/60 text-craft-promptText font-mono text-xs sm:text-sm leading-relaxed whitespace-pre-wrap selection:bg-craft-primary/40 selection:text-craft-highlight select-text overflow-x-auto break-words">
+              <div className="p-4 sm:p-5 bg-[#152741] rounded-xl sm:rounded-2xl border border-craft-cardBorder/60 text-craft-promptText font-sans text-sm sm:text-[15px] leading-7 whitespace-pre-wrap selection:bg-craft-primary/40 selection:text-craft-highlight select-text overflow-x-auto break-words">
                 {currentPrompt.generated_prompt}
               </div>
             )}
@@ -571,9 +573,9 @@ export default function HomePage({
             {!isEditing && (
               <div className="pt-2 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span className="text-[11px] font-mono text-craft-mutedText flex items-center gap-1 mr-1">
-                    <Sliders className="w-3 h-3 text-craft-accent" />
-                    <span>Refine:</span>
+                  <span className="text-xs text-craft-mutedText flex items-center gap-1.5 mr-1">
+                    <Sliders className="w-3.5 h-3.5 text-craft-accent" />
+                    <span>Tweak it:</span>
                   </span>
                   {REFINE_PRESETS.map((preset) => (
                     <button
@@ -583,7 +585,7 @@ export default function HomePage({
                       onClick={() => handleRegenerate(preset.instruction, preset.id)}
                       className="px-2.5 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover active:scale-95 border border-craft-cardBorder/60 rounded-lg text-[11px] sm:text-xs text-craft-mutedText hover:text-craft-mainText transition-all disabled:opacity-50 cursor-pointer min-h-[32px]"
                     >
-                      {isRegenerating && activeRefineLabel === preset.id ? 'Refining...' : preset.label}
+                      {isRegenerating && activeRefineLabel === preset.id ? 'Updating...' : preset.label}
                     </button>
                   ))}
                   <button
@@ -596,7 +598,7 @@ export default function HomePage({
                         : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border-craft-cardBorder/60'
                     }`}
                   >
-                    💬 Custom Tweak
+                    💬 Ask for a change
                   </button>
                 </div>
 
@@ -606,7 +608,7 @@ export default function HomePage({
                       type="text"
                       value={customInstruction}
                       onChange={(e) => setCustomInstruction(e.target.value)}
-                      placeholder="e.g. Make it target Python developers, or add JSON output format..."
+                      placeholder="Tell us what to change (e.g. make it friendlier, add bullet points)..."
                       className="flex-1 px-3.5 py-2 bg-craft-surface border border-craft-inputBorder rounded-xl text-base sm:text-xs text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-primary"
                     />
                     <button
@@ -615,7 +617,7 @@ export default function HomePage({
                       className="px-4 py-2 bg-craft-primary hover:bg-craft-primaryHover active:scale-95 text-craft-bg font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer min-h-[38px]"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>{isRegenerating && activeRefineLabel === 'custom' ? 'Applying...' : 'Apply Tweak'}</span>
+                      <span>{isRegenerating && activeRefineLabel === 'custom' ? 'Updating...' : 'Update'}</span>
                     </button>
                   </form>
                 )}
@@ -624,8 +626,8 @@ export default function HomePage({
 
             {/* Original Idea Reference */}
             <div className="pt-3 border-t border-craft-cardBorder/40 flex items-start gap-2 text-xs text-craft-mutedText">
-              <span className="font-semibold text-craft-mutedText shrink-0">Based on:</span>
-              <span className="italic text-craft-mainText break-words">"{currentPrompt.original_idea}"</span>
+              <span className="font-medium text-craft-mutedText shrink-0">From your note:</span>
+              <span className="italic text-craft-mainText break-words">&ldquo;{currentPrompt.original_idea}&rdquo;</span>
             </div>
           </div>
         </div>
