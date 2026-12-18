@@ -36,13 +36,40 @@ REGENERATE_MODIFIER = """This is a REGENERATION request for the same original id
 Generate a fresh, distinctive alternative angle or structure (for example, emphasizing user journey, workflow ergonomics, modular component breakdown, or functional deliverables) while preserving all core requirements and constraints from the original idea. Avoid generating an identical prompt."""
 
 FALLBACK_MODELS = [
-    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite-preview",
     "gemini-3.1-flash-lite",
-    "gemini-3.6-flash",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
     "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.5-flash",
+    "gemini-flash-latest",
+]
+
+RECOMMENDED_MODELS = [
+    {
+        "id": "gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash-Lite",
+        "badge": "Recommended • Fastest",
+        "description": "Ultra-low latency (~3s) with high availability for instant prompt crafting."
+    },
+    {
+        "id": "gemini-3.1-flash-lite-preview",
+        "name": "Gemini 3.1 Flash-Lite Preview",
+        "badge": "High Speed",
+        "description": "Rapid structured generation with strong multi-language and Thanglish handling."
+    },
+    {
+        "id": "gemini-3-flash-preview",
+        "name": "Gemini 3 Flash Preview",
+        "badge": "Deep Detail",
+        "description": "Richer architectural detail and nuanced constraint reasoning (~6-7s)."
+    },
+    {
+        "id": "gemini-flash-lite-latest",
+        "name": "Gemini Flash-Lite Latest",
+        "badge": "Evergreen Alias",
+        "description": "Automatically tracks Google's latest stable Flash-Lite release."
+    }
 ]
 
 def build_prompt_payload(
@@ -78,13 +105,16 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
             unique_models.append(m)
 
     last_error = ""
-    # 2 passes across models to weather transient Google high-demand micro-bursts (503 / 429)
-    for pass_num in range(2):
-        for model in unique_models:
+    # Pass 1 tries full candidate cascade; Pass 2 retries top 3 fastest models on transient spikes
+    passes = [
+        (unique_models, 7.0),
+        (unique_models[:3], 8.0),
+    ]
+    for pass_num, (models_for_pass, req_timeout) in enumerate(passes):
+        for model in models_for_pass:
             url = f"{settings.ai_base_url}/models/{model}:generateContent?key={settings.ai_api_key}"
             try:
-                # 8.0s timeout per candidate ensures snappy response and rapid failover
-                async with httpx.AsyncClient(timeout=8.0) as client:
+                async with httpx.AsyncClient(timeout=req_timeout) as client:
                     response = await client.post(
                         url,
                         json=payload,
@@ -105,20 +135,24 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
                     f"[Pass {pass_num+1}] Model {model} returned status {response.status_code}: {last_error[:100]}. Failing over..."
                 )
 
-                # Micro-pause on 503/429 to allow socket buffer clearing
-                if response.status_code in (429, 503):
-                    await asyncio.sleep(0.3)
+                # Fail fast on invalid credentials instead of looping through fallback models
+                if response.status_code in (400, 401, 403) and "api key" in last_error.lower():
+                    raise HTTPException(status_code=400, detail=f"Invalid Gemini API key: {last_error}")
 
+                if response.status_code in (429, 503):
+                    await asyncio.sleep(0.25)
+
+            except HTTPException:
+                raise
             except httpx.TimeoutException:
-                last_error = f"Model {model} timed out after 8s."
+                last_error = f"Model {model} timed out after {req_timeout:.0f}s."
                 logger.warning(f"[Pass {pass_num+1}] {last_error} Failing over to next candidate...")
             except Exception as e:
                 last_error = str(e)
                 logger.warning(f"[Pass {pass_num+1}] Error calling model {model}: {last_error}. Failing over...")
 
         if pass_num == 0:
-            # Brief backoff before second pass if all candidates faced a simultaneous micro-spike
-            await asyncio.sleep(0.7)
+            await asyncio.sleep(0.5)
 
     raise HTTPException(
         status_code=503,

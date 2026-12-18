@@ -2,7 +2,7 @@ import time
 from fastapi import APIRouter, HTTPException
 from ..config import settings
 from ..schemas import SettingsResponse, SettingsUpdateRequest
-from ..services.ai_service import generate_prompt
+from ..services.ai_service import generate_prompt, RECOMMENDED_MODELS, FALLBACK_MODELS
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -13,7 +13,9 @@ async def get_settings():
         model=settings.ai_model,
         has_api_key=bool(settings.ai_api_key),
         masked_api_key=settings.masked_api_key,
-        base_url=settings.ai_base_url
+        base_url=settings.ai_base_url,
+        recommended_models=RECOMMENDED_MODELS,
+        fallback_models=FALLBACK_MODELS
     )
 
 @router.post("", response_model=SettingsResponse)
@@ -28,7 +30,9 @@ async def update_settings(req: SettingsUpdateRequest):
         model=settings.ai_model,
         has_api_key=bool(settings.ai_api_key),
         masked_api_key=settings.masked_api_key,
-        base_url=settings.ai_base_url
+        base_url=settings.ai_base_url,
+        recommended_models=RECOMMENDED_MODELS,
+        fallback_models=FALLBACK_MODELS
     )
 
 @router.post("/test")

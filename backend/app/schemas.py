@@ -44,12 +44,20 @@ class HistoryResponse(BaseModel):
     prompts: List[PromptResponse]
     total: int
 
+class RecommendedModelInfo(BaseModel):
+    id: str
+    name: str
+    badge: str
+    description: str
+
 class SettingsResponse(BaseModel):
     configured: bool
     model: str
     has_api_key: bool
     masked_api_key: str
     base_url: str
+    recommended_models: List[RecommendedModelInfo] = []
+    fallback_models: List[str] = []
 
 class SettingsUpdateRequest(BaseModel):
     api_key: Optional[str] = None

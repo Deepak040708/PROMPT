@@ -5,7 +5,7 @@ export default function Toast({ toasts, onDismiss }) {
   if (!toasts || toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none px-4">
+    <div className="fixed bottom-24 sm:bottom-6 left-0 right-0 sm:left-auto sm:right-6 z-50 flex flex-col gap-2 max-w-md w-full mx-auto sm:mx-0 pointer-events-none px-4 sm:px-0">
       {toasts.map((toast) => (
         <div
           key={toast.id}

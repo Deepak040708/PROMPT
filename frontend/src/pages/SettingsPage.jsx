@@ -13,6 +13,33 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 
+const FALLBACK_PRESETS = [
+  {
+    id: 'gemini-3.5-flash-lite',
+    name: 'Gemini 3.5 Flash-Lite',
+    badge: 'Recommended • Fastest',
+    description: 'Ultra-low latency (~3s) with high availability for instant prompt crafting.'
+  },
+  {
+    id: 'gemini-3.1-flash-lite-preview',
+    name: 'Gemini 3.1 Flash-Lite Preview',
+    badge: 'High Speed',
+    description: 'Rapid structured generation with strong multi-language and Thanglish handling.'
+  },
+  {
+    id: 'gemini-3-flash-preview',
+    name: 'Gemini 3 Flash Preview',
+    badge: 'Deep Detail',
+    description: 'Richer architectural detail and nuanced constraint reasoning (~6-7s).'
+  },
+  {
+    id: 'gemini-flash-lite-latest',
+    name: 'Gemini Flash-Lite Latest',
+    badge: 'Evergreen Alias',
+    description: "Automatically tracks Google's latest stable Flash-Lite release."
+  }
+];
+
 export default function SettingsPage({ addToast }) {
   const [settings, setSettings] = useState(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
@@ -124,7 +151,7 @@ export default function SettingsPage({ addToast }) {
                 </span>
               </div>
               <p className="text-xs text-craft-mutedText mt-0.5 font-mono">
-                Model: <span className="text-craft-mainText">{settings?.model || 'gemini-3.8-flash'}</span>
+                Model: <span className="text-craft-mainText">{settings?.model || 'gemini-3.5-flash-lite'}</span>
               </p>
             </div>
           </div>
@@ -208,8 +235,45 @@ export default function SettingsPage({ addToast }) {
         <form onSubmit={handleSaveSettings} className="space-y-4 pt-4 border-t border-craft-inputBorder/80">
           <h4 className="font-serif text-base text-craft-mainText flex items-center gap-2">
             <Key className="w-4 h-4 text-craft-primary" />
-            <span>Update Credentials / Model</span>
+            <span>Model Selection & Credentials</span>
           </h4>
+
+          {/* Interactive Recommended Model Presets */}
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-craft-mutedText">
+              Quick-Select Verified Models
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(settings?.recommended_models?.length ? settings.recommended_models : FALLBACK_PRESETS).map((preset) => {
+                const isSelected = modelInput === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setModelInput(preset.id)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] ${
+                      isSelected
+                        ? 'bg-craft-card border-craft-primary shadow-md'
+                        : 'bg-craft-input border-craft-inputBorder hover:border-craft-primary/50 hover:bg-craft-surfaceHover'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="font-semibold text-xs text-craft-mainText">{preset.name}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                        isSelected
+                          ? 'bg-craft-primary/20 text-craft-highlight border border-craft-primary/40'
+                          : 'bg-craft-surface text-craft-accent border border-craft-inputBorder'
+                      }`}>
+                        {preset.badge}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-craft-mutedText leading-snug">{preset.description}</p>
+                    <p className="text-[10px] font-mono text-craft-mutedText/70 mt-1">{preset.id}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -227,13 +291,13 @@ export default function SettingsPage({ addToast }) {
 
             <div>
               <label className="block text-xs font-medium text-craft-mutedText mb-1.5">
-                Model Name
+                Active Model ID (or custom)
               </label>
               <input
                 type="text"
                 value={modelInput}
                 onChange={(e) => setModelInput(e.target.value)}
-                placeholder="gemini-3.5-flash"
+                placeholder="gemini-3.5-flash-lite"
                 className="w-full px-4 py-2.5 bg-craft-input border border-craft-inputBorder rounded-xl text-base sm:text-sm text-craft-mainText font-mono focus:outline-none focus:border-craft-primary"
               />
             </div>
@@ -269,6 +333,18 @@ export default function SettingsPage({ addToast }) {
             <strong>Automatic Failover:</strong> The backend automatically detects temporary provider traffic surges and routes requests through alternative flash models to ensure high availability.
           </li>
         </ul>
+        {settings?.fallback_models?.length > 0 && (
+          <div className="pt-2 border-t border-craft-inputBorder/60">
+            <div className="text-[11px] font-mono text-craft-mutedText mb-2">Active Failover Cascade:</div>
+            <div className="flex flex-wrap gap-1.5">
+              {settings.fallback_models.map((m, i) => (
+                <span key={m} className="px-2 py-0.5 rounded-md bg-craft-input border border-craft-inputBorder text-[10px] font-mono text-craft-mutedText">
+                  {i + 1}. {m}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

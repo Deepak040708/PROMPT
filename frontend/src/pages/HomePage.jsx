@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Sparkles, 
   Copy, 
@@ -9,10 +9,39 @@ import {
   Save, 
   X, 
   HelpCircle,
-  AlertCircle
+  AlertCircle,
+  Download,
+  Mic,
+  MicOff,
+  Sliders,
+  Send
 } from 'lucide-react';
 import { api } from '../api/client';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { downloadPromptAsMarkdown, estimateTokens } from '../utils/exportPrompt';
+
+const REFINE_PRESETS = [
+  {
+    id: 'concise',
+    label: '⚡ Concise',
+    instruction: 'Make the generated prompt much more concise, punchy, and direct while preserving every core requirement.'
+  },
+  {
+    id: 'step-by-step',
+    label: '📐 Step-by-Step',
+    instruction: 'Restructure the generated prompt into clear, numbered sequential execution phases with checklists.'
+  },
+  {
+    id: 'technical',
+    label: '💻 Technical Spec',
+    instruction: 'Add deeper software engineering specifics, edge-case handling, data modeling, and architecture considerations.'
+  },
+  {
+    id: 'beginner',
+    label: '🌱 Beginner-Friendly',
+    instruction: 'Simplify jargon and frame the prompt with clear guidance, examples, and accessible language.'
+  }
+];
 
 export default function HomePage({
   currentPrompt,
@@ -29,22 +58,80 @@ export default function HomePage({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState(null);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [activeRefineLabel, setActiveRefineLabel] = useState(null);
+  const [showCustomRefine, setShowCustomRefine] = useState(false);
+  const [customInstruction, setCustomInstruction] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isTogglingSave, setIsTogglingSave] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Optional Voice Input (Web Speech API)
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef(null);
+  const resultRef = useRef(null);
+
+  const supportsSpeech =
+    typeof window !== 'undefined' &&
+    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
   // Sync edit text when current prompt changes
-  React.useEffect(() => {
+  useEffect(() => {
     if (currentPrompt) {
       setEditText(currentPrompt.generated_prompt);
       setIsEditing(false);
     }
   }, [currentPrompt]);
 
+  // Cleanup speech recognition on unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch (_) {}
+      }
+    };
+  }, []);
+
   const charCount = idea.length;
   const wordCount = idea.trim() ? idea.trim().split(/\s+/).length : 0;
+
+  const toggleVoiceInput = () => {
+    if (!supportsSpeech) return;
+
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.continuous = false;
+
+    recognition.onstart = () => setIsListening(true);
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((r) => r[0].transcript)
+        .join(' ')
+        .trim();
+      if (transcript) {
+        setIdea((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+      }
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      addToast('Could not capture voice input. Please check microphone permissions.', 'error');
+    };
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  };
 
   const handleGenerate = async (e) => {
     if (e) e.preventDefault();
@@ -63,6 +150,9 @@ export default function HomePage({
       setCurrentPrompt(result);
       if (onPromptGenerated) onPromptGenerated(result);
       addToast('Prompt crafted successfully!', 'success');
+      setTimeout(() => {
+        resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 120);
     } catch (err) {
       const msg = err.message || 'Failed to generate prompt. Please retry in a moment.';
       setGenerationError(msg);
@@ -72,22 +162,38 @@ export default function HomePage({
     }
   };
 
-  const handleRegenerate = async () => {
+  const handleRegenerate = async (instruction = null, label = null) => {
     if (!currentPrompt || isRegenerating) return;
     setIsRegenerating(true);
+    setActiveRefineLabel(label);
     try {
       const result = await api.regeneratePrompt(
         currentPrompt.id,
-        currentPrompt.original_idea
+        currentPrompt.original_idea,
+        instruction
       );
       setCurrentPrompt(result);
       if (onPromptUpdated) onPromptUpdated(result);
-      addToast('Alternative prompt generated!', 'success');
+      if (instruction) {
+        setShowCustomRefine(false);
+        setCustomInstruction('');
+        addToast('Prompt refined successfully!', 'success');
+      } else {
+        addToast('Alternative prompt generated!', 'success');
+      }
     } catch (err) {
       addToast(err.message || 'Failed to regenerate prompt.', 'error');
     } finally {
       setIsRegenerating(false);
+      setActiveRefineLabel(null);
     }
+  };
+
+  const handleCustomRefineSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = customInstruction.trim();
+    if (!trimmed || isRegenerating) return;
+    handleRegenerate(trimmed, 'custom');
   };
 
   const handleCopy = async () => {
@@ -101,6 +207,15 @@ export default function HomePage({
     } else {
       addToast('Could not access clipboard automatically. Please copy manually.', 'error');
     }
+  };
+
+  const handleDownload = () => {
+    if (!currentPrompt) return;
+    const promptSnapshot = isEditing
+      ? { ...currentPrompt, generated_prompt: editText }
+      : currentPrompt;
+    downloadPromptAsMarkdown(promptSnapshot);
+    addToast('Prompt downloaded as Markdown (.md)', 'success');
   };
 
   const handleSaveToggle = async () => {
@@ -147,6 +262,11 @@ export default function HomePage({
     setIdea(sample);
   };
 
+  const promptWordCount = currentPrompt?.generated_prompt
+    ? currentPrompt.generated_prompt.trim().split(/\s+/).length
+    : 0;
+  const promptTokens = estimateTokens(currentPrompt?.generated_prompt || '');
+
   return (
     <div className="max-w-4xl mx-auto px-3.5 sm:px-6 py-4 sm:py-10 space-y-6 sm:space-y-8">
       {/* Hero Section */}
@@ -176,18 +296,36 @@ export default function HomePage({
               onKeyDown={handleKeyDown}
               rows={4}
               placeholder="What's on your mind? (e.g. enaku oru study app venum students ku useful ah irukanum)"
-              className="w-full p-3.5 sm:p-5 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-craft-mainText placeholder:text-craft-mutedText/60 focus:outline-none focus:border-craft-primary focus:ring-2 focus:ring-craft-primary/20 transition-all text-base sm:text-lg leading-relaxed resize-y min-h-[120px]"
+              className="w-full p-3.5 sm:p-5 pr-12 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-craft-mainText placeholder:text-craft-mutedText/60 focus:outline-none focus:border-craft-primary focus:ring-2 focus:ring-craft-primary/20 transition-all text-base sm:text-lg leading-relaxed resize-y min-h-[120px]"
             />
-            {idea && (
-              <button
-                type="button"
-                onClick={() => setIdea('')}
-                className="absolute top-3 right-3 sm:top-4 sm:right-4 p-1.5 text-craft-mutedText hover:text-craft-mainText bg-craft-surfaceHover rounded-lg transition-colors cursor-pointer"
-                title="Clear input"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col gap-1.5">
+              {idea && (
+                <button
+                  type="button"
+                  onClick={() => setIdea('')}
+                  className="p-1.5 text-craft-mutedText hover:text-craft-mainText bg-craft-surfaceHover rounded-lg transition-colors cursor-pointer"
+                  title="Clear input"
+                  aria-label="Clear input"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              {supportsSpeech && (
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isListening
+                      ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse'
+                      : 'bg-craft-surfaceHover text-craft-mutedText hover:text-craft-primary'
+                  }`}
+                  title={isListening ? 'Stop voice dictation' : 'Dictate idea with voice'}
+                  aria-label="Voice input"
+                >
+                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Quick sample chips */}
@@ -250,16 +388,16 @@ export default function HomePage({
 
           {/* Inline Error with 1-Click Retry */}
           {generationError && (
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-craft-danger/10 border border-craft-danger/30 rounded-xl text-xs text-craft-danger animate-fade-in mt-3">
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-rose-950/50 border border-rose-500/40 rounded-xl text-xs text-rose-200 animate-fade-in mt-3">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 <span className="leading-snug">{generationError}</span>
               </div>
               <button
                 type="button"
                 onClick={handleGenerate}
                 disabled={isGenerating}
-                className="px-3 py-1.5 bg-craft-danger/20 hover:bg-craft-danger/30 active:scale-95 text-craft-mainText rounded-lg font-medium transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 text-rose-100 border border-rose-500/30 rounded-lg font-medium transition-all shrink-0 cursor-pointer disabled:opacity-50"
               >
                 Retry Now
               </button>
@@ -268,14 +406,42 @@ export default function HomePage({
         </form>
       </div>
 
-      {/* Generated Result Card (Deep Slate Blue #1C3150 with #365477 Border) */}
-      {currentPrompt && (
-        <div className="space-y-4 animate-fade-in">
+      {/* Shimmer Skeleton Preview while Generating */}
+      {isGenerating && (
+        <div className="bg-craft-card/70 border border-craft-cardBorder/60 rounded-2xl sm:rounded-3xl p-5 sm:p-7 space-y-4 animate-fade-in">
           <div className="flex items-center justify-between">
+            <div className="h-5 w-44 bg-craft-surfaceHover rounded-lg animate-pulse"></div>
+            <div className="h-7 w-28 bg-craft-surfaceHover rounded-lg animate-pulse"></div>
+          </div>
+          <div className="p-4 sm:p-5 bg-[#152741]/80 rounded-xl sm:rounded-2xl border border-craft-cardBorder/40 space-y-2.5">
+            <div className="h-3.5 w-3/4 bg-craft-surfaceHover rounded animate-pulse"></div>
+            <div className="h-3.5 w-full bg-craft-surfaceHover rounded animate-pulse"></div>
+            <div className="h-3.5 w-5/6 bg-craft-surfaceHover rounded animate-pulse"></div>
+            <div className="h-3.5 w-2/3 bg-craft-surfaceHover rounded animate-pulse"></div>
+          </div>
+        </div>
+      )}
+
+      {/* Generated Result Card (Deep Slate Blue #1C3150 with #365477 Border) */}
+      {!isGenerating && currentPrompt && (
+        <div ref={resultRef} className="space-y-4 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-serif text-xl sm:text-2xl text-craft-mainText flex items-center gap-2.5">
               <span className="w-2.5 h-2.5 rounded-full bg-craft-accent animate-pulse"></span>
               Generated Prompt
             </h2>
+
+            {/* Detected Language & Length Metrics */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              {currentPrompt.language_detected && (
+                <span className="px-2.5 py-1 rounded-full bg-craft-surface border border-craft-cardBorder text-craft-highlight">
+                  {currentPrompt.language_detected}
+                </span>
+              )}
+              <span className="px-2.5 py-1 rounded-full bg-craft-surface border border-craft-inputBorder text-craft-mutedText">
+                {promptWordCount} words • ~{promptTokens} tokens
+              </span>
+            </div>
           </div>
 
           {/* Clarification banner if needed */}
@@ -293,9 +459,9 @@ export default function HomePage({
             {/* Action Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-craft-cardBorder/60">
               <div className="text-[11px] sm:text-xs text-craft-mutedText font-mono font-medium">
-                Target AI Prompt • Ready for ChatGPT, Claude, Gemini, Copilot
+                Ready for ChatGPT, Claude, Gemini, Copilot
               </div>
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                 {/* Copy Button */}
                 <button
                   type="button"
@@ -308,6 +474,17 @@ export default function HomePage({
                 >
                   {copied ? <Check className="w-4 h-4 text-craft-primary" /> : <Copy className="w-4 h-4 text-craft-mutedText" />}
                   <span>{copied ? 'Copied!' : 'Copy'}</span>
+                </button>
+
+                {/* Download .md Button */}
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className="px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-craft-surface hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder/60 transition-all flex items-center justify-center gap-1.5 min-h-[40px] active:scale-95 cursor-pointer"
+                  title="Download as Markdown (.md)"
+                >
+                  <Download className="w-4 h-4 text-craft-mutedText" />
+                  <span>Export .md</span>
                 </button>
 
                 {/* Edit Toggle */}
@@ -327,13 +504,13 @@ export default function HomePage({
                 {/* Regenerate Button */}
                 <button
                   type="button"
-                  onClick={handleRegenerate}
+                  onClick={() => handleRegenerate(null, 'regenerate')}
                   disabled={isRegenerating}
                   className="px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-craft-surface hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder/60 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 min-h-[40px] active:scale-95 cursor-pointer"
                   title="Generate alternative variation"
                 >
-                  <RotateCw className={`w-4 h-4 text-craft-primary ${isRegenerating ? 'animate-spin' : ''}`} />
-                  <span>{isRegenerating ? 'Regenerating...' : 'Regenerate'}</span>
+                  <RotateCw className={`w-4 h-4 text-craft-primary ${isRegenerating && activeRefineLabel === 'regenerate' ? 'animate-spin' : ''}`} />
+                  <span>{isRegenerating && activeRefineLabel === 'regenerate' ? 'Working...' : 'Regenerate'}</span>
                 </button>
 
                 {/* Save Toggle */}
@@ -341,7 +518,7 @@ export default function HomePage({
                   type="button"
                   onClick={handleSaveToggle}
                   disabled={isTogglingSave}
-                  className={`px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[40px] active:scale-95 cursor-pointer ${
+                  className={`col-span-2 sm:col-span-1 px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[40px] active:scale-95 cursor-pointer ${
                     currentPrompt.is_saved
                       ? 'bg-craft-accent/20 text-craft-accent border border-craft-accent/40'
                       : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder/60'
@@ -391,9 +568,64 @@ export default function HomePage({
               </div>
             )}
 
+            {/* 1-Click Quick Refine Bar */}
+            {!isEditing && (
+              <div className="pt-2 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className="text-[11px] font-mono text-craft-mutedText flex items-center gap-1 mr-1">
+                    <Sliders className="w-3 h-3 text-craft-accent" />
+                    <span>Refine:</span>
+                  </span>
+                  {REFINE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      disabled={isRegenerating}
+                      onClick={() => handleRegenerate(preset.instruction, preset.id)}
+                      className="px-2.5 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover active:scale-95 border border-craft-cardBorder/60 rounded-lg text-[11px] sm:text-xs text-craft-mutedText hover:text-craft-mainText transition-all disabled:opacity-50 cursor-pointer min-h-[32px]"
+                    >
+                      {isRegenerating && activeRefineLabel === preset.id ? 'Refining...' : preset.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={isRegenerating}
+                    onClick={() => setShowCustomRefine(!showCustomRefine)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs border transition-all cursor-pointer min-h-[32px] ${
+                      showCustomRefine
+                        ? 'bg-craft-primary/20 text-craft-highlight border-craft-primary/40'
+                        : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border-craft-cardBorder/60'
+                    }`}
+                  >
+                    💬 Custom Tweak
+                  </button>
+                </div>
+
+                {showCustomRefine && (
+                  <form onSubmit={handleCustomRefineSubmit} className="flex flex-col sm:flex-row gap-2 animate-fade-in">
+                    <input
+                      type="text"
+                      value={customInstruction}
+                      onChange={(e) => setCustomInstruction(e.target.value)}
+                      placeholder="e.g. Make it target Python developers, or add JSON output format..."
+                      className="flex-1 px-3.5 py-2 bg-craft-surface border border-craft-inputBorder rounded-xl text-base sm:text-xs text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-primary"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isRegenerating || !customInstruction.trim()}
+                      className="px-4 py-2 bg-craft-primary hover:bg-craft-primaryHover active:scale-95 text-craft-bg font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer min-h-[38px]"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{isRegenerating && activeRefineLabel === 'custom' ? 'Applying...' : 'Apply Tweak'}</span>
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
             {/* Original Idea Reference */}
             <div className="pt-3 border-t border-craft-cardBorder/40 flex items-start gap-2 text-xs text-craft-mutedText">
-              <span className="font-semibold text-craft-mutedText">Based on:</span>
+              <span className="font-semibold text-craft-mutedText shrink-0">Based on:</span>
               <span className="italic text-craft-mainText break-words">"{currentPrompt.original_idea}"</span>
             </div>
           </div>

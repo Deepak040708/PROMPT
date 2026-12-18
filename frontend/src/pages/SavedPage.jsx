@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Bookmark, Search, RefreshCw, X, Sparkles } from 'lucide-react';
+import { Bookmark, Search, RefreshCw, X, Sparkles, Download } from 'lucide-react';
 import { api } from '../api/client';
 import PromptCard from '../components/PromptCard';
 import DeleteModal from '../components/DeleteModal';
+import { downloadPromptsCollectionAsMarkdown } from '../utils/exportPrompt';
 
 export default function SavedPage({
   onSelectPromptForHome,
@@ -98,8 +99,24 @@ export default function SavedPage({
             Your curated collection of high-value prompts ready for immediate use.
           </p>
         </div>
-        <div className="text-xs font-mono text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl self-start sm:self-auto font-semibold">
-          {prompts.length} bookmarks
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {prompts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft Saved Prompts');
+                addToast(`Exported ${prompts.length} saved prompt(s) to Markdown!`, 'success');
+              }}
+              className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+              title="Export saved prompts as Markdown"
+            >
+              <Download className="w-3.5 h-3.5 text-craft-accent" />
+              <span>Export .md</span>
+            </button>
+          )}
+          <div className="text-xs font-mono text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl font-semibold">
+            {prompts.length} bookmarks
+          </div>
         </div>
       </div>
 

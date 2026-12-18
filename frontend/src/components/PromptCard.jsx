@@ -11,10 +11,12 @@ import {
   Save, 
   X,
   ExternalLink,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Download
 } from 'lucide-react';
 import { formatDate } from '../utils/formatDate';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { downloadPromptAsMarkdown, estimateTokens } from '../utils/exportPrompt';
 
 export default function PromptCard({
   prompt,
@@ -89,18 +91,35 @@ export default function PromptCard({
     }
   };
 
+  const handleDownload = () => {
+    const snapshot = isEditing ? { ...prompt, generated_prompt: editText } : prompt;
+    downloadPromptAsMarkdown(snapshot);
+    if (addToast) addToast('Prompt downloaded as Markdown (.md)', 'success');
+  };
+
   const hasOptionalParams = Boolean(
     prompt.purpose || prompt.context || prompt.output_format || prompt.constraints
   );
+  const tokens = estimateTokens(prompt.generated_prompt);
 
   return (
     <div className="group relative bg-craft-card border border-craft-cardBorder hover:border-craft-primary/60 rounded-2xl p-4 sm:p-6 transition-all duration-300 shadow-xl">
       {/* Header: Timestamp and Action toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 pb-3 border-b border-craft-cardBorder/60">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs text-craft-mutedText font-mono">
             <Clock className="w-3.5 h-3.5 text-craft-primary" />
             <span>{formatDate(prompt.created_at)}</span>
+          </span>
+
+          {prompt.language_detected && (
+            <span className="text-[10px] text-craft-highlight px-2 py-0.5 rounded-full bg-craft-surface border border-craft-cardBorder/80 font-mono">
+              {prompt.language_detected}
+            </span>
+          )}
+
+          <span className="text-[10px] text-craft-mutedText px-2 py-0.5 rounded-full bg-craft-surface/80 border border-craft-inputBorder font-mono">
+            ~{tokens} tokens
           </span>
 
           {hasOptionalParams && (
@@ -145,6 +164,16 @@ export default function PromptCard({
             aria-label="Copy prompt"
           >
             {copied ? <Check className="w-4 h-4 text-craft-primary" /> : <Copy className="w-4 h-4 text-craft-mutedText" />}
+          </button>
+
+          {/* Download .md Button */}
+          <button
+            onClick={handleDownload}
+            className="p-2 rounded-xl min-w-[36px] min-h-[36px] flex items-center justify-center active:scale-95 cursor-pointer text-craft-mutedText hover:text-craft-mainText hover:bg-craft-surfaceHover transition-all"
+            title="Download as Markdown (.md)"
+            aria-label="Download prompt"
+          >
+            <Download className="w-4 h-4" />
           </button>
 
           {/* Edit Toggle */}

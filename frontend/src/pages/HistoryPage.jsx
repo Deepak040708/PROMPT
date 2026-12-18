@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Search, History as HistoryIcon, Bookmark, RefreshCw, X } from 'lucide-react';
+import { Search, History as HistoryIcon, Bookmark, RefreshCw, X, Download, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
 import PromptCard from '../components/PromptCard';
 import DeleteModal from '../components/DeleteModal';
+import { downloadPromptsCollectionAsMarkdown } from '../utils/exportPrompt';
 
 export default function HistoryPage({
   onSelectPromptForHome,
   onPromptUpdated,
   onPromptDeleted,
-  addToast
+  addToast,
+  navigateToTab
 }) {
   const [prompts, setPrompts] = useState([]);
   const [search, setSearch] = useState('');
@@ -107,8 +109,24 @@ export default function HistoryPage({
             Browse, search, edit, or regenerate your previous prompts.
           </p>
         </div>
-        <div className="text-xs font-mono text-craft-mutedText px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl self-start sm:self-auto">
-          {total} total records
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {prompts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft History');
+                addToast(`Exported ${prompts.length} prompt(s) to Markdown!`, 'success');
+              }}
+              className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+              title="Export visible history as Markdown"
+            >
+              <Download className="w-3.5 h-3.5 text-craft-primary" />
+              <span>Export .md</span>
+            </button>
+          )}
+          <div className="text-xs font-mono text-craft-mutedText px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl">
+            {total} total records
+          </div>
         </div>
       </div>
 
@@ -176,6 +194,16 @@ export default function HistoryPage({
               ? `No prompts matched your search query "${search}". Try searching for another keyword.`
               : 'You have not generated any prompts yet. Head over to the Create tab to start!'}
           </p>
+          {!search && navigateToTab && (
+            <button
+              type="button"
+              onClick={() => navigateToTab('home')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-craft-primary hover:bg-craft-primaryHover active:scale-95 text-craft-bg text-xs font-semibold rounded-xl transition-all shadow-sm cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-craft-bg" />
+              <span>Create Your First Prompt</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

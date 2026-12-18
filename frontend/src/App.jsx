@@ -103,6 +103,7 @@ export default function App() {
             onPromptUpdated={handlePromptUpdated}
             onPromptDeleted={handlePromptDeleted}
             addToast={addToast}
+            navigateToTab={setCurrentTab}
           />
         )}
 
