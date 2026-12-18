@@ -46,11 +46,8 @@ const REFINE_PRESETS = [
 export default function HomePage({
   currentPrompt,
   setCurrentPrompt,
-  onPromptGenerated,
   onPromptUpdated,
-  onPromptDeleted,
-  addToast,
-  navigateToTab
+  addToast
 }) {
   const [idea, setIdea] = useState(currentPrompt?.original_idea || '');
 
@@ -76,21 +73,15 @@ export default function HomePage({
     typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
-  // Sync edit text when current prompt changes
-  useEffect(() => {
-    if (currentPrompt) {
-      setEditText(currentPrompt.generated_prompt);
-      setIsEditing(false);
-    }
-  }, [currentPrompt]);
-
   // Cleanup speech recognition on unmount
   useEffect(() => {
     return () => {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch (_) {}
+        } catch {
+          // Ignore stop errors during unmount
+        }
       }
     };
   }, []);
@@ -148,7 +139,8 @@ export default function HomePage({
     try {
       const result = await api.generatePrompt(trimmed);
       setCurrentPrompt(result);
-      if (onPromptGenerated) onPromptGenerated(result);
+      setEditText(result.generated_prompt);
+      setIsEditing(false);
       addToast('Prompt crafted successfully!', 'success');
       setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -173,6 +165,8 @@ export default function HomePage({
         instruction
       );
       setCurrentPrompt(result);
+      setEditText(result.generated_prompt);
+      setIsEditing(false);
       if (onPromptUpdated) onPromptUpdated(result);
       if (instruction) {
         setShowCustomRefine(false);
@@ -229,7 +223,7 @@ export default function HomePage({
         updated.is_saved ? 'Prompt saved to bookmarks!' : 'Prompt removed from bookmarks.',
         'success'
       );
-    } catch (err) {
+    } catch {
       addToast('Failed to update bookmark state.', 'error');
     } finally {
       setIsTogglingSave(false);
@@ -245,7 +239,7 @@ export default function HomePage({
       if (onPromptUpdated) onPromptUpdated(updated);
       setIsEditing(false);
       addToast('Changes saved successfully!', 'success');
-    } catch (err) {
+    } catch {
       addToast('Failed to save changes.', 'error');
     } finally {
       setIsSavingEdit(false);
@@ -490,7 +484,12 @@ export default function HomePage({
                 {/* Edit Toggle */}
                 <button
                   type="button"
-                  onClick={() => setIsEditing(!isEditing)}
+                  onClick={() => {
+                    if (!isEditing) {
+                      setEditText(currentPrompt.generated_prompt);
+                    }
+                    setIsEditing(!isEditing);
+                  }}
                   className={`px-3 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[40px] active:scale-95 cursor-pointer ${
                     isEditing
                       ? 'bg-craft-accent/20 text-craft-accent border border-craft-accent/40'

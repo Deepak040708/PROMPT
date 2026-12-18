@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="PromptCraft API",
     description="Intelligent AI Prompt Engineering Backend",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan
 )
 
@@ -42,7 +42,7 @@ async def health_check():
     return {
         "status": "healthy",
         "app": "PromptCraft",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "ai_configured": settings.is_configured,
         "model": settings.ai_model
     }

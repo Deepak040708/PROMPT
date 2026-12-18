@@ -145,6 +145,37 @@ async def test_settings_endpoints():
         assert "configured" in data
         assert "model" in data
         assert "masked_api_key" in data
+        assert len(data.get("recommended_models", [])) >= 3
+        assert len(data.get("fallback_models", [])) >= 3
+        # Ensure API key characters are never leaked
+        assert data["masked_api_key"] in ("", "••••••••••••••••")
+
+@pytest.mark.asyncio
+async def test_regenerate_with_refine_instruction():
+    insert_prompt(
+        prompt_id="prompt-refine-1",
+        original_idea="Build a personal task manager",
+        generated_prompt="Initial verbose prompt text",
+        is_saved=True,
+        device_id="refine-device"
+    )
+    mock_result = {
+        "generated_prompt": "Concise refined prompt text",
+        "language_detected": "English",
+        "clarification_question": None
+    }
+    with patch("backend.app.routes.prompts.ai_regenerate", return_value=mock_result) as mock_regen:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            res = await ac.post(
+                "/api/prompts/regenerate",
+                json={"id": "prompt-refine-1", "instruction": "Make it concise"},
+                headers={"X-Device-ID": "refine-device"}
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert body["generated_prompt"] == "Concise refined prompt text"
+            assert body["is_saved"] is True
+            mock_regen.assert_awaited_once()
 
 @pytest.mark.asyncio
 async def test_ai_generation_with_optional_controls_live():

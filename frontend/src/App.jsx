@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from './components/Navbar';
 import Toast from './components/Toast';
 import HomePage from './pages/HomePage';
@@ -11,52 +11,45 @@ import { Sparkles, Terminal, Database, ShieldCheck } from 'lucide-react';
 export default function App() {
   const [currentTab, setCurrentTab] = useState('home');
   const [currentPrompt, setCurrentPrompt] = useState(null);
-  const [recentPrompts, setRecentPrompts] = useState([]);
   const [savedCount, setSavedCount] = useState(0);
   const [toasts, setToasts] = useState([]);
 
   // Toast notification helper
-  const addToast = (message, type = 'info') => {
+  const addToast = useCallback((message, type = 'info') => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
-  };
+  }, []);
 
-  const dismissToast = (id) => {
+  const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
-
-  // Load initial recents & saved count on startup
-  const refreshGlobalState = async () => {
-    try {
-      const historyData = await api.getHistory('', 5, 0);
-      setRecentPrompts(historyData.prompts || []);
-      const savedData = await api.getSaved('', 1, 0);
-      setSavedCount(savedData.total || 0);
-    } catch (err) {
-      console.warn('Initial fetch error:', err.message);
-    }
-  };
+  }, []);
 
   useEffect(() => {
-    refreshGlobalState();
+    let active = true;
+    const loadSavedCount = async () => {
+      try {
+        const savedData = await api.getSaved('', 1, 0);
+        if (active) {
+          setSavedCount(savedData.total || 0);
+        }
+      } catch (err) {
+        console.warn('Initial fetch error:', err.message);
+      }
+    };
+    void loadSavedCount();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Handlers for synchronizing state across tabs
-  const handlePromptGenerated = (newPrompt) => {
-    setRecentPrompts((prev) => [newPrompt, ...prev.filter((p) => p.id !== newPrompt.id)]);
-  };
-
   const handlePromptUpdated = (updated) => {
     if (currentPrompt?.id === updated.id) {
       setCurrentPrompt(updated);
     }
-    setRecentPrompts((prev) =>
-      prev.map((p) => (p.id === updated.id ? updated : p))
-    );
-    // Refresh saved count
     api.getSaved('', 1, 0).then((data) => setSavedCount(data.total || 0)).catch(() => {});
   };
 
@@ -64,7 +57,6 @@ export default function App() {
     if (currentPrompt?.id === deletedId) {
       setCurrentPrompt(null);
     }
-    setRecentPrompts((prev) => prev.filter((p) => p.id !== deletedId));
     api.getSaved('', 1, 0).then((data) => setSavedCount(data.total || 0)).catch(() => {});
   };
 
@@ -89,11 +81,8 @@ export default function App() {
           <HomePage
             currentPrompt={currentPrompt}
             setCurrentPrompt={setCurrentPrompt}
-            onPromptGenerated={handlePromptGenerated}
             onPromptUpdated={handlePromptUpdated}
-            onPromptDeleted={handlePromptDeleted}
             addToast={addToast}
-            navigateToTab={setCurrentTab}
           />
         )}
 

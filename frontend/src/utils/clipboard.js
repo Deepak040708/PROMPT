@@ -13,7 +13,7 @@ export async function copyTextToClipboard(text) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
-    } catch (err) {
+    } catch {
       // Fallback below
     }
   }
@@ -47,7 +47,7 @@ export async function copyTextToClipboard(text) {
     const successful = document.execCommand('copy');
     document.body.removeChild(textArea);
     return Boolean(successful);
-  } catch (err) {
+  } catch {
     return false;
   }
 }

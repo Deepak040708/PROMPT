@@ -49,21 +49,30 @@ export default function SettingsPage({ addToast }) {
   const [isSaving, setIsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const fetchSettings = async () => {
-    try {
-      const data = await api.getSettings();
-      setSettings(data);
-      setModelInput(data.model);
-    } catch (err) {
-      addToast(err.message || 'Failed to load settings.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchSettings();
-  }, []);
+    let active = true;
+    const loadSettings = async () => {
+      try {
+        const data = await api.getSettings();
+        if (active) {
+          setSettings(data);
+          setModelInput(data.model);
+        }
+      } catch (err) {
+        if (active) {
+          addToast(err.message || 'Failed to load settings.', 'error');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+    void loadSettings();
+    return () => {
+      active = false;
+    };
+  }, [addToast]);
 
   const handleTestConnection = async () => {
     setIsTesting(true);

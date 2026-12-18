@@ -15,35 +15,65 @@ export default function SavedPage({
   const [prompts, setPrompts] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [total, setTotal] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchSaved = async () => {
-    setLoading(true);
-    try {
-      const data = await api.getSaved(search);
-      setPrompts(data.prompts || []);
-    } catch (err) {
-      addToast(err.message || 'Failed to load saved prompts.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const PAGE_SIZE = 50;
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchSaved();
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const data = await api.getSaved(search, PAGE_SIZE, 0);
+        if (active) {
+          setPrompts(data.prompts || []);
+          setTotal(data.total || 0);
+        }
+      } catch (err) {
+        if (active) {
+          addToast(err.message || 'Failed to load saved prompts.', 'error');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     }, 250);
-    return () => clearTimeout(timer);
-  }, [search]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [search, addToast]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || prompts.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const data = await api.getSaved(search, PAGE_SIZE, prompts.length);
+      const nextItems = data.prompts || [];
+      setPrompts((prev) => {
+        const existingIds = new Set(prev.map((p) => p.id));
+        return [...prev, ...nextItems.filter((p) => !existingIds.has(p.id))];
+      });
+      setTotal(data.total ?? total);
+    } catch (err) {
+      addToast(err.message || 'Failed to load more saved prompts.', 'error');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleSaveToggle = async (prompt) => {
     try {
       const res = await api.toggleSavePrompt(prompt.id);
       setPrompts((prev) => prev.filter((p) => p.id !== prompt.id));
+      setTotal((prev) => Math.max(0, prev - 1));
       if (onPromptUpdated) onPromptUpdated(res);
       addToast('Prompt removed from bookmarks.', 'success');
-    } catch (err) {
+    } catch {
       addToast('Failed to update bookmark state.', 'error');
     }
   };
@@ -65,7 +95,7 @@ export default function SavedPage({
       );
       if (onPromptUpdated) onPromptUpdated(res);
       addToast('Alternative prompt generated!', 'success');
-    } catch (err) {
+    } catch {
       addToast('Failed to regenerate prompt.', 'error');
     }
   };
@@ -76,10 +106,11 @@ export default function SavedPage({
     try {
       await api.deletePrompt(deleteTarget.id);
       setPrompts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+      setTotal((prev) => Math.max(0, prev - 1));
       if (onPromptDeleted) onPromptDeleted(deleteTarget.id);
       addToast('Prompt deleted successfully.', 'success');
       setDeleteTarget(null);
-    } catch (err) {
+    } catch {
       addToast('Failed to delete prompt.', 'error');
     } finally {
       setIsDeleting(false);
@@ -115,7 +146,7 @@ export default function SavedPage({
             </button>
           )}
           <div className="text-xs font-mono text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl font-semibold">
-            {prompts.length} bookmarks
+            {total} bookmarks
           </div>
         </div>
       </div>
@@ -182,6 +213,22 @@ export default function SavedPage({
               addToast={addToast}
             />
           ))}
+
+          {prompts.length < total && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={handleLoadMore}
+                disabled={loadingMore}
+                className="px-5 py-2.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder text-craft-mainText text-xs font-semibold rounded-xl transition-all inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer active:scale-95 min-h-[42px]"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-craft-accent ${loadingMore ? 'animate-spin' : ''}`} />
+                <span>
+                  {loadingMore ? 'Loading...' : `Load More (${total - prompts.length} remaining)`}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

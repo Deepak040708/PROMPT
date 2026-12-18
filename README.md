@@ -10,31 +10,27 @@ PromptCraft is an intelligent, full-stack web application that transforms rough 
 
 ## 🌟 Key Features
 
-### 1. Automatic Multi-Language & Thanglish Comprehension
-- Automatically identifies and interprets input in **English**, **Tamil**, **Thanglish** (Tamil written using Latin script, e.g. `"enaku oru study app venum students ku useful ah irukanum"`), informal phrasing, and casual shorthand with typos.
-- Understands intent without requiring manual language selection.
-- Generates polished, domain-appropriate prompts in English (or the language appropriate to the request).
-- In accordance with privacy and clean design principles, no distracting language badges or language-selection menus are displayed in the UI.
+### 1. Focused One-Input Generation & Voice Dictation
+- Minimal, zero-distraction Home screen: type an idea (in English, Tamil, Thanglish, or mixed informal text) or dictate via the Web Speech API microphone button (on supported browsers).
+- Shimmer skeleton loading preview with smooth auto-scroll to the generated prompt card.
+- Displays detected input language and estimated token/word metrics.
 
-### 2. Optional Generation Controls
-Users can generate a prompt simply with a rough idea, or optionally expand the **Optional Details & Constraints** panel:
-- **Prompt Purpose / Objective:** Define the specific goal (e.g., *"Architecting a SaaS MVP specification"*).
-- **Desired Output Format:** Specify the target format (e.g., *"Step-by-step checklist with markdown tables"*).
-- **Additional Context & Requirements:** Add domain context or special prerequisites (e.g., *"Offline-first mobile support"*).
-- **Constraints / Things to Avoid:** Guardrails and restrictions (e.g., *"No paid external APIs"*).
+### 2. 1-Click Prompt Refinement & Management
+- **1-Click Refine Chips:** Instantly reshape any generated prompt with **Concise**, **Step-by-Step**, **Technical Spec**, **Beginner-Friendly**, or **Custom Tweak** instructions.
+- **Copy:** Universal clipboard utility with modern Clipboard API plus iOS range selection and legacy WebView fallback.
+- **Export as Markdown (`.md`):** Download individual prompts or export full History / Saved collections cleanly as Markdown files.
+- **Edit & Regenerate:** In-place editing with database persistence and alternative angle regeneration.
+- **Save / Bookmark:** Persistent bookmarks stored in SQLite with real-time count badges.
+- **Searchable Paginated History & Saved Tabs:** Keyword search with debounced queries and `Load More` pagination.
 
-### 3. Prompt Actions & Management
-- **Copy:** One-click copy with modern Clipboard API and legacy fallback support. Provides clear feedback if clipboard permissions fail rather than falsely reporting success.
-- **Edit:** In-place editing directly within the prompt view, with instant *"Save Changes"* persistence to the database.
-- **Regenerate:** Produces fresh alternative formulations preserving the user's intent while varying structure and perspective.
-- **Save / Bookmark:** Persistent bookmarks stored in SQLite with real-time synchronized state.
-- **Searchable History & Bookmarks:** Full-text keyword search across original ideas, generated prompts, purposes, and contexts.
-- **Safe Deletion:** Two-step confirmation modal with keyboard navigation (`Escape` to cancel) preventing accidental prompt loss.
-- **Duplicate Prevention:** In-flight submission guards prevent duplicate records from rapid clicking.
+### 3. Privacy, Security & Per-Device Isolation
+- **Masked API Keys:** Gemini API credentials remain strictly server-side; `/api/settings` never exposes key prefixes or suffixes.
+- **Anonymous Per-Device History:** Each browser/device generates a local anonymous `X-Device-ID` (with in-memory fallback for private browsing / sandboxed WebViews), scoping history, edits, bookmarks, and deletions strictly to that device.
 
-### 4. Text-Only Focus & Safety
-- Generates text prompts exclusively.
-- No image generation previews, mock media, or unprompted model dropdowns.
+### 4. Cross-Device Responsive Ergonomics
+- Mobile bottom navigation bar (`< 640px`) with `env(safe-area-inset-bottom)` notch padding.
+- `16px` mobile input typography to prevent iOS Safari auto-zoom on focus.
+- Minimum `40px–48px` touch targets and `touch-action: manipulation`.
 
 ---
 
@@ -42,11 +38,11 @@ Users can generate a prompt simply with a rough idea, or optionally expand the *
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 19, Vite, Tailwind CSS, Lucide React, Fetch API |
+| **Frontend** | React 19, Vite 8, Tailwind CSS 3, Lucide React, Oxlint |
 | **Backend** | Python 3.12+, FastAPI, Uvicorn, Pydantic v2, HTTPX |
-| **Database** | SQLite3 (`prompts.db`) with automatic backward-compatible schema migrations |
-| **AI Integration** | Google Gemini Engine (`gemini-3.8-flash` with automatic fallback to `gemini-flash-lite-latest`) |
-| **Testing** | Pytest, Pytest-Asyncio, HTTPX ASGI Client, Live End-to-End Suite |
+| **Database** | SQLite3 (`prompts.db` locally / `/tmp/prompts.db` on Vercel) with backward-compatible schema migrations |
+| **AI Integration** | Google Gemini Engine (`gemini-3.5-flash-lite` default with 7-model high-availability failover cascade) |
+| **Testing & Lint** | Pytest, Pytest-Asyncio, HTTPX ASGI Client, Oxlint |
 
 ---
 
@@ -54,53 +50,40 @@ Users can generate a prompt simply with a rough idea, or optionally expand the *
 
 ```text
 PROMPT/
+├── api/
+│   ├── index.py                 # Vercel serverless FastAPI entrypoint
+│   └── requirements.txt
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py
 │   │   ├── main.py              # FastAPI app, CORS, lifespan, SPA static hosting
-│   │   ├── config.py            # Environment configuration & masked key utility
-│   │   ├── database.py          # SQLite schema, migrations & CRUD methods
+│   │   ├── config.py            # Environment config & masked key utility
+│   │   ├── database.py          # SQLite schema, migrations & device-scoped CRUD
 │   │   ├── schemas.py           # Pydantic v2 validation models
 │   │   ├── routes/
-│   │   │   ├── __init__.py
-│   │   │   ├── prompts.py       # Prompt generation, CRUD & search routes
-│   │   │   └── settings.py      # Provider status & connection test routes
+│   │   │   ├── prompts.py       # Generation, refinement, CRUD & search routes
+│   │   │   └── settings.py      # Provider status, presets & latency test routes
 │   │   └── services/
-│   │       ├── __init__.py
-│   │       └── ai_service.py    # Gemini prompt engineering & fallback engine
+│   │       └── ai_service.py    # Gemini engine, presets & 2-pass fast failover
 │   ├── tests/
-│   │   ├── __init__.py
-│   │   ├── test_api.py          # Pytest unit & integration test suite (8 tests)
+│   │   ├── test_api.py          # Pytest unit & integration test suite (10 tests)
 │   │   └── verify_live.py       # Live server end-to-end verification script
-│   ├── requirements.txt         # Python dependencies
-│   ├── prompts.db               # SQLite persistent database (created automatically)
-│   └── .env                     # Local backend environment credentials
+│   ├── requirements.txt
+│   └── .env
 ├── frontend/
 │   ├── src/
-│   │   ├── api/
-│   │   │   └── client.js        # API client for backend endpoints
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx       # Header navigation with badge counters
-│   │   │   ├── PromptCard.jsx   # Card with copy, edit, save & regenerate
-│   │   │   ├── DeleteModal.jsx  # Accessible deletion confirmation dialog
-│   │   │   └── Toast.jsx        # Notification alert container
-│   │   ├── pages/
-│   │   │   ├── HomePage.jsx     # Main prompt generator & recent items
-│   │   │   ├── HistoryPage.jsx  # Searchable historical prompt browser
-│   │   │   ├── SavedPage.jsx    # Bookmarked prompts collection
-│   │   │   └── SettingsPage.jsx # AI status, live latency test & model config
-│   │   ├── utils/
-│   │   │   ├── clipboard.js     # Robust clipboard copy utility with fallback
-│   │   │   └── formatDate.js    # Relative and absolute date formatting
-│   │   ├── App.jsx              # Main React state & router
-│   │   ├── main.jsx             # React entrypoint
-│   │   └── index.css            # Tailwind directives and custom scrollbars
+│   │   ├── api/client.js        # Fetch client with X-Device-ID & private-mode fallback
+│   │   ├── components/          # Navbar (desktop + mobile bottom bar), PromptCard, DeleteModal, Toast
+│   │   ├── pages/               # HomePage, HistoryPage, SavedPage, SettingsPage
+│   │   ├── utils/               # clipboard.js, exportPrompt.js, formatDate.js
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── index.css
 │   ├── index.html
 │   ├── package.json
-│   ├── vite.config.js           # Vite dev server with proxy to backend
+│   ├── vite.config.js
 │   └── tailwind.config.js
-├── .env.example                 # Example environment template
-├── .gitignore
+├── .env.example
+├── vercel.json
 └── README.md
 ```
 
@@ -109,8 +92,7 @@ PROMPT/
 ## ⚙️ Prerequisites
 
 - **Python:** 3.10+ (tested on Python 3.12)
-- **Node.js:** v18+ or v20+ (with `npm.cmd` on Windows)
-- **PowerShell:** Windows PowerShell 5.1 or PowerShell 7+
+- **Node.js:** v20+ (`npm.cmd` on Windows PowerShell)
 
 ---
 
@@ -118,99 +100,52 @@ PROMPT/
 
 ### 1. Configure Environment Variables
 
-Create or verify the `.env` file inside `backend/`:
-
 ```powershell
-# Copy the example file if needed
 Copy-Item .env.example backend\.env
 ```
 
-Ensure `backend\.env` contains your Gemini configuration:
+Set your Gemini configuration inside `backend\.env`:
+
 ```ini
 AI_API_KEY=your_gemini_api_key_here
-AI_MODEL=gemini-3.8-flash
+AI_MODEL=gemini-3.5-flash-lite
 AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 PORT=8000
 HOST=127.0.0.1
 DATABASE_PATH=prompts.db
 ```
 
-*Note: The API key is securely loaded in Python process memory and is never exposed to client-side bundles.*
-
----
-
-### 2. Launch Backend Server
-
-In a PowerShell terminal:
+### 2. Launch Backend & Frontend
 
 ```powershell
-# Install backend dependencies
+# Install backend dependencies & run FastAPI
 python -m pip install -r backend/requirements.txt
-
-# Start FastAPI backend
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
-```
 
-The backend server is accessible at:
-- **Main Web App / API:** `http://127.0.0.1:8000`
-- **Interactive Swagger Docs:** `http://127.0.0.1:8000/docs`
-- **Health Check:** `http://127.0.0.1:8000/api/health`
+# In another terminal, install frontend dependencies & start Vite
+npm.cmd install --prefix frontend
+npm.cmd run dev --prefix frontend
+```
 
 ---
 
-### 3. Launch Frontend Development Server (Optional)
-
-If developing with Vite hot-reloading:
+## 🧪 Verification & Quality Checks
 
 ```powershell
-cd frontend
-npm.cmd install
-npm.cmd run dev
+# Backend automated test suite (10 tests)
+python -m pytest backend/tests/test_api.py -v
+
+# Frontend linter (0 warnings, 0 errors)
+npm.cmd run lint --prefix frontend
+
+# Frontend production build
+npm.cmd run build --prefix frontend
+
+# Live server end-to-end check (pass base URL if needed)
+python backend/tests/verify_live.py https://promptcraft-dusky.vercel.app
 ```
-
-Open your browser at: **`http://localhost:5173`**
-
-*(Alternatively, the compiled production build in `frontend/dist/` is automatically served directly by FastAPI at `http://127.0.0.1:8000`)*
-
----
-
-## 🧪 Testing Suite
-
-### 1. Automated Pytest Test Suite
-Runs all 8 unit and integration tests including validation, CRUD, special characters, missing credentials, mocked network failures, and live generation:
-
-```powershell
-python -m pytest backend/tests -v
-```
-
-### 2. Live End-to-End Server Verification
-While the backend server is running, verify all 10 requirements live:
-
-```powershell
-python backend/tests/verify_live.py
-```
-
----
-
-## 💾 SQLite Database & Migrations
-
-PromptCraft uses SQLite (`prompts.db`) with automatic table creation and backward-compatible schema migrations on startup.
-- **Columns:** `id`, `original_idea`, `generated_prompt`, `purpose`, `context`, `output_format`, `constraints`, `language_detected`, `clarification_question`, `is_saved`, `created_at`, `updated_at`.
-- **Indexing:** Indexes on `created_at DESC` and `is_saved` for rapid search and filter queries.
-- **Persistence:** All records survive server restarts and database reconnections.
-
----
-
-## 🔧 Troubleshooting
-
-1. **`npm.ps1 cannot be loaded because running scripts is disabled`**:
-   - On Windows, invoke `npm.cmd` directly instead of `npm`, or run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
-2. **`Gemini API Error (503 / 429) Demand Spikes`**:
-   - PromptCraft includes automated model failover: if `gemini-3.8-flash` encounters a temporary traffic surge or 429 rate limit, it automatically routes through `gemini-flash-lite-latest` or `gemini-flash-latest`.
-3. **Clipboard Errors in Non-Secure Contexts**:
-   - When running on non-localhost HTTP origins, modern browser security disables `navigator.clipboard`. PromptCraft includes an automatic `document.execCommand` textarea fallback and alerts the user if permissions are entirely blocked.
 
 ---
 
 ## 📄 License
-MIT License. Built for high-reliability, intelligent AI prompt generation.
+MIT License. Built for high-reliability, intelligent AI prompt engineering.

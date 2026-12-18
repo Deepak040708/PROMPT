@@ -15,13 +15,13 @@ export function getDeviceId() {
       }
       try {
         localStorage.setItem('promptcraft_device_id', deviceId);
-      } catch (storageErr) {
+      } catch {
         // Quota exceeded or private browsing restricted
       }
     }
     inMemoryDeviceId = deviceId;
     return deviceId;
-  } catch (e) {
+  } catch {
     if (!inMemoryDeviceId) {
       inMemoryDeviceId = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 11);
     }

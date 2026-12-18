@@ -16,33 +16,62 @@ export default function HistoryPage({
   const [search, setSearch] = useState('');
   const [savedFilter, setSavedFilter] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [total, setTotal] = useState(0);
 
   // Deletion modal state
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchPrompts = async () => {
-    setLoading(true);
-    try {
-      const data = savedFilter
-        ? await api.getSaved(search)
-        : await api.getHistory(search);
-      setPrompts(data.prompts || []);
-      setTotal(data.total || 0);
-    } catch (err) {
-      addToast(err.message || 'Failed to load history.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const PAGE_SIZE = 50;
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchPrompts();
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const data = savedFilter
+          ? await api.getSaved(search, PAGE_SIZE, 0)
+          : await api.getHistory(search, PAGE_SIZE, 0);
+        if (active) {
+          setPrompts(data.prompts || []);
+          setTotal(data.total || 0);
+        }
+      } catch (err) {
+        if (active) {
+          addToast(err.message || 'Failed to load history.', 'error');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     }, 250);
-    return () => clearTimeout(timer);
-  }, [search, savedFilter]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [search, savedFilter, addToast]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || prompts.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const data = savedFilter
+        ? await api.getSaved(search, PAGE_SIZE, prompts.length)
+        : await api.getHistory(search, PAGE_SIZE, prompts.length);
+      const nextItems = data.prompts || [];
+      setPrompts((prev) => {
+        const existingIds = new Set(prev.map((p) => p.id));
+        return [...prev, ...nextItems.filter((p) => !existingIds.has(p.id))];
+      });
+      setTotal(data.total ?? total);
+    } catch (err) {
+      addToast(err.message || 'Failed to load more prompts.', 'error');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleSaveToggle = async (prompt) => {
     try {
@@ -52,7 +81,7 @@ export default function HistoryPage({
       );
       if (onPromptUpdated) onPromptUpdated(res);
       addToast(res.is_saved ? 'Prompt saved to bookmarks!' : 'Prompt removed from bookmarks.', 'success');
-    } catch (err) {
+    } catch {
       addToast('Failed to update bookmark state.', 'error');
     }
   };
@@ -65,7 +94,7 @@ export default function HistoryPage({
       );
       if (onPromptUpdated) onPromptUpdated(res);
       addToast('Alternative prompt generated!', 'success');
-    } catch (err) {
+    } catch {
       addToast('Failed to regenerate prompt.', 'error');
     }
   };
@@ -89,7 +118,7 @@ export default function HistoryPage({
       if (onPromptDeleted) onPromptDeleted(deleteTarget.id);
       addToast('Prompt deleted successfully.', 'success');
       setDeleteTarget(null);
-    } catch (err) {
+    } catch {
       addToast('Failed to delete prompt.', 'error');
     } finally {
       setIsDeleting(false);
@@ -220,6 +249,22 @@ export default function HistoryPage({
               addToast={addToast}
             />
           ))}
+
+          {prompts.length < total && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={handleLoadMore}
+                disabled={loadingMore}
+                className="px-5 py-2.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder text-craft-mainText text-xs font-semibold rounded-xl transition-all inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer active:scale-95 min-h-[42px]"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-craft-primary ${loadingMore ? 'animate-spin' : ''}`} />
+                <span>
+                  {loadingMore ? 'Loading...' : `Load More (${total - prompts.length} remaining)`}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
