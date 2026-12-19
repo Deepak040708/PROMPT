@@ -9,37 +9,30 @@ export default {
     extend: {
       colors: {
         craft: {
-          // Deep Midnight Indigo: mental calm, focus, reduced eye strain
-          bg: '#0B1020',
-          // Elevated Slate-Indigo: gentle visual hierarchy & cognitive clarity
-          surface: '#131A2E',
-          surfaceHover: '#1A233D',
-          surfaceActive: '#212D4D',
-          // Cognitive Indigo-Violet: bridges analytical logic with creative insight
-          primary: '#818CF8',
-          primaryHover: '#6E7AF5',
-          primaryActive: '#5D6AE8',
-          // Warm Creativity Amber: optimism, spark, and high-value favorites
-          accent: '#F2B866',
-          accentHover: '#E5A44E',
-          // Clarity Emerald: completion, readiness, and calm confidence
-          success: '#34D399',
-          // Warm Alabaster & Periwinkle Gray: low-glare reading comfort
-          mainText: '#F5F3EE',
-          mutedText: '#A4B0CB',
-          card: '#19223B',
-          cardHover: '#202B4A',
-          cardInset: '#121A30',
-          promptText: '#EDF2FF',
-          'prompt-text': '#EDF2FF',
-          highlight: '#B4C6FF',
-          cardBorder: '#34436E',
-          input: '#0F1526',
-          inputBorder: '#2A3556',
-          inputBorderFocus: '#818CF8',
-          borderSubtle: '#1F2A46',
-          // Calm Coral: clear caution for removals and errors
-          danger: '#FB7185',
+          bg: 'rgb(var(--craft-bg) / <alpha-value>)',
+          surface: 'rgb(var(--craft-surface) / <alpha-value>)',
+          surfaceHover: 'rgb(var(--craft-surface-hover) / <alpha-value>)',
+          surfaceActive: 'rgb(var(--craft-surface-active) / <alpha-value>)',
+          primary: 'rgb(var(--craft-primary) / <alpha-value>)',
+          primaryHover: 'rgb(var(--craft-primary-hover) / <alpha-value>)',
+          primaryActive: 'rgb(var(--craft-primary-active) / <alpha-value>)',
+          accent: 'rgb(var(--craft-accent) / <alpha-value>)',
+          accentHover: 'rgb(var(--craft-accent-hover) / <alpha-value>)',
+          success: 'rgb(var(--craft-success) / <alpha-value>)',
+          mainText: 'rgb(var(--craft-main-text) / <alpha-value>)',
+          mutedText: 'rgb(var(--craft-muted-text) / <alpha-value>)',
+          card: 'rgb(var(--craft-card) / <alpha-value>)',
+          cardHover: 'rgb(var(--craft-card-hover) / <alpha-value>)',
+          cardInset: 'rgb(var(--craft-card-inset) / <alpha-value>)',
+          promptText: 'rgb(var(--craft-prompt-text) / <alpha-value>)',
+          'prompt-text': 'rgb(var(--craft-prompt-text) / <alpha-value>)',
+          highlight: 'rgb(var(--craft-highlight) / <alpha-value>)',
+          cardBorder: 'rgb(var(--craft-card-border) / <alpha-value>)',
+          input: 'rgb(var(--craft-input) / <alpha-value>)',
+          inputBorder: 'rgb(var(--craft-input-border) / <alpha-value>)',
+          inputBorderFocus: 'rgb(var(--craft-primary) / <alpha-value>)',
+          borderSubtle: 'rgb(var(--craft-border-subtle) / <alpha-value>)',
+          danger: 'rgb(var(--craft-danger) / <alpha-value>)',
         }
       },
       fontFamily: {

@@ -2,6 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Default Light Theme: Calm Paper & Teal (#FAF8F5 + #0F766E + #D96B43) */
+:root {
+  --craft-bg: 250 248 245;
+  --craft-surface: 255 255 255;
+  --craft-surface-hover: 243 240 232;
+  --craft-surface-active: 235 230 220;
+  --craft-primary: 15 118 110;
+  --craft-primary-hover: 13 101 94;
+  --craft-primary-active: 17 94 89;
+  --craft-accent: 217 107 67;
+  --craft-accent-hover: 196 90 52;
+  --craft-success: 15 118 110;
+  --craft-main-text: 28 25 23;
+  --craft-muted-text: 87 83 78;
+  --craft-card: 255 255 255;
+  --craft-card-hover: 252 251 248;
+  --craft-card-inset: 245 242 235;
+  --craft-prompt-text: 28 25 23;
+  --craft-highlight: 15 118 110;
+  --craft-card-border: 229 223 211;
+  --craft-input: 250 248 245;
+  --craft-input-border: 220 214 202;
+  --craft-border-subtle: 234 228 216;
+  --craft-danger: 225 29 72;
+}
+
+/* Dark Theme Companion: Pine-Obsidian & Teal (#101414 + #14B8A6 + #E07A5F) */
+:root.dark {
+  --craft-bg: 16 20 20;
+  --craft-surface: 23 29 29;
+  --craft-surface-hover: 30 38 38;
+  --craft-surface-active: 38 48 48;
+  --craft-primary: 20 184 166;
+  --craft-primary-hover: 13 148 136;
+  --craft-primary-active: 15 118 110;
+  --craft-accent: 224 122 95;
+  --craft-accent-hover: 209 103 75;
+  --craft-success: 45 212 191;
+  --craft-main-text: 244 243 239;
+  --craft-muted-text: 163 173 170;
+  --craft-card: 23 29 29;
+  --craft-card-hover: 29 37 37;
+  --craft-card-inset: 17 22 22;
+  --craft-prompt-text: 244 243 239;
+  --craft-highlight: 94 234 212;
+  --craft-card-border: 41 53 52;
+  --craft-input: 17 22 22;
+  --craft-input-border: 43 54 53;
+  --craft-border-subtle: 34 43 43;
+  --craft-danger: 251 113 133;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -10,10 +62,10 @@
   }
 
   body {
-    @apply bg-craft-bg text-craft-mainText font-sans antialiased selection:bg-craft-primary/30 selection:text-craft-highlight;
+    @apply bg-craft-bg text-craft-mainText font-sans antialiased transition-colors duration-200 selection:bg-craft-primary/25 selection:text-craft-highlight;
     background-image:
-      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(129, 140, 248, 0.12), transparent),
-      radial-gradient(ellipse 50% 35% at 85% 15%, rgba(242, 184, 102, 0.05), transparent);
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgb(var(--craft-primary) / 0.08), transparent),
+      radial-gradient(ellipse 50% 35% at 85% 15%, rgb(var(--craft-accent) / 0.05), transparent);
     background-attachment: fixed;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     touch-action: manipulation;
@@ -29,21 +81,21 @@
   }
 }
 
-/* Custom refined scrollbar matching new palette */
+/* Custom refined scrollbar adapting to Light & Dark theme */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B1020;
+  background: rgb(var(--craft-bg));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2A3556;
+  background: rgb(var(--craft-input-border));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #818CF8;
+  background: rgb(var(--craft-primary));
 }

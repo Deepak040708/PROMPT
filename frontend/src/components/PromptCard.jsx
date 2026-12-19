@@ -201,7 +201,7 @@ export default function PromptCard({
           {onDeleteRequest && (
             <button
               onClick={() => onDeleteRequest(prompt)}
-              className="p-2 rounded-xl min-w-[36px] min-h-[36px] flex items-center justify-center active:scale-95 cursor-pointer text-craft-mutedText hover:text-rose-400 hover:bg-rose-500/10 transition-all"
+              className="p-2 rounded-xl min-w-[36px] min-h-[36px] flex items-center justify-center active:scale-95 cursor-pointer text-craft-mutedText hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-all"
               title="Remove prompt"
               aria-label="Delete prompt"
             >

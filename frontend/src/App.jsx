@@ -13,6 +13,32 @@ export default function App() {
   const [currentPrompt, setCurrentPrompt] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
   const [toasts, setToasts] = useState([]);
+  const [theme, setTheme] = useState(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      return localStorage.getItem('promptcraft_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#101414' : '#FAF8F5');
+    }
+    try {
+      localStorage.setItem('promptcraft_theme', theme);
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   // Toast notification helper
   const addToast = useCallback((message, type = 'info') => {
@@ -73,6 +99,8 @@ export default function App() {
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
         savedCount={savedCount}
+        theme={theme}
+        toggleTheme={toggleTheme}
       />
 
       {/* Main Content View */}

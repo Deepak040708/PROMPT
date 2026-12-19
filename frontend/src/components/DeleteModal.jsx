@@ -23,7 +23,7 @@ export default function DeleteModal({ isOpen, onClose, onConfirm, promptTitle, i
         aria-labelledby="modal-title"
       >
         <div className="flex items-start gap-4">
-          <div className="shrink-0 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-xl">
+          <div className="shrink-0 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-xl">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="flex-1">

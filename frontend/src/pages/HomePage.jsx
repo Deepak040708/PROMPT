@@ -354,7 +354,7 @@ export default function HomePage({
                   onClick={toggleVoiceInput}
                   className={`px-3.5 py-3 rounded-xl border transition-all flex items-center justify-center gap-1.5 min-h-[48px] active:scale-95 cursor-pointer shrink-0 ${
                     isListening
-                      ? 'bg-rose-500/20 text-rose-400 border-rose-500/40 animate-pulse'
+                      ? 'bg-rose-50 text-rose-600 border-rose-300 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/40 animate-pulse'
                       : 'bg-craft-input hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border-craft-inputBorder'
                   }`}
                   title={isListening ? 'Stop listening' : 'Speak your idea'}
@@ -387,16 +387,16 @@ export default function HomePage({
 
           {/* Inline Error with 1-Click Retry */}
           {generationError && (
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-rose-950/50 border border-rose-500/40 rounded-xl text-xs text-rose-200 animate-fade-in mt-3">
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-rose-50 border border-rose-200 text-rose-900 dark:bg-rose-950/50 dark:border-rose-500/40 dark:text-rose-200 rounded-xl text-xs animate-fade-in mt-3">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                 <span className="leading-snug">{generationError}</span>
               </div>
               <button
                 type="button"
                 onClick={handleGenerate}
                 disabled={isGenerating}
-                className="px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 active:scale-95 text-rose-100 border border-rose-500/30 rounded-lg font-medium transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 dark:bg-rose-500/20 dark:hover:bg-rose-500/30 active:scale-95 dark:text-rose-100 dark:border-rose-500/30 rounded-lg font-medium transition-all shrink-0 cursor-pointer disabled:opacity-50"
               >
                 Try Again
               </button>

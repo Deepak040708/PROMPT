@@ -150,8 +150,8 @@ export default function SettingsPage({ addToast }) {
           <div className="flex items-center gap-3 sm:gap-4">
             <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 ${
               settings?.configured 
-                ? 'bg-craft-card border border-craft-cardBorder text-craft-accent' 
-                : 'bg-rose-500/10 border border-rose-500/20 text-rose-400'
+                ? 'bg-craft-cardInset border border-craft-cardBorder text-craft-primary' 
+                : 'bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400'
             }`}>
               <Cpu className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
@@ -161,7 +161,7 @@ export default function SettingsPage({ addToast }) {
                 <span className={`px-2 py-0.5 text-[10px] sm:text-[11px] font-medium rounded-full border ${
                   settings?.configured
                     ? 'bg-craft-success/10 border-craft-success/30 text-craft-success'
-                    : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
+                    : 'bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400'
                 }`}>
                   {settings?.configured ? 'Ready' : 'Needs Setup'}
                 </span>
@@ -186,14 +186,14 @@ export default function SettingsPage({ addToast }) {
         {testResult && (
           <div className={`p-4 rounded-2xl border text-sm animate-fade-in ${
             testResult.success 
-              ? 'bg-emerald-950/30 border-craft-success/30 text-craft-promptText' 
-              : 'bg-rose-950/40 border-rose-800 text-rose-200'
+              ? 'bg-teal-50 border-teal-200 text-teal-950 dark:bg-emerald-950/30 dark:border-craft-success/30 dark:text-craft-promptText' 
+              : 'bg-rose-50 border-rose-200 text-rose-900 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
           }`}>
             <div className="flex items-start gap-2.5">
               {testResult.success ? (
-                <CheckCircle2 className="w-5 h-5 text-craft-success shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-teal-700 dark:text-craft-success shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               )}
               <div className="space-y-1">
                 <p className="font-semibold">{testResult.message}</p>
