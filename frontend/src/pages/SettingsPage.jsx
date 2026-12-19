@@ -14,26 +14,17 @@ const WRITING_STYLES = [
   {
     id: 'gemini-3.5-flash-lite',
     name: 'Fast & Everyday',
-    badge: 'Recommended',
-    description: 'Quick, clear prompts in a few seconds — great for daily notes and tasks.'
+    description: 'Quick, clear prompts in a few seconds — great for daily notes, emails, and tasks.'
   },
   {
     id: 'gemini-3.1-flash-lite-preview',
     name: 'Balanced & Multilingual',
-    badge: 'Smooth',
-    description: 'Handles casual phrasing, mixed languages, and Thanglish naturally.'
+    description: 'Understands casual phrasing, shorthand, and mixed everyday languages naturally.'
   },
   {
     id: 'gemini-3-flash-preview',
     name: 'Deep & Detailed',
-    badge: 'Thorough',
-    description: 'Takes a bit longer for richer structure, examples, and nuance.'
-  },
-  {
-    id: 'gemini-flash-lite-latest',
-    name: 'Always Up-to-Date',
-    badge: 'Auto',
-    description: 'Stays on the newest fast writing engine automatically.'
+    description: 'Takes a moment longer for richer structure, examples, and nuance.'
   }
 ];
 
@@ -41,8 +32,7 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
   const [selectedModel, setSelectedModel] = useState(
     () => getPreferredWritingStyle() || 'gemini-3.5-flash-lite'
   );
-  const [isSaving, setIsSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !getPreferredWritingStyle());
 
   useEffect(() => {
     let active = true;
@@ -71,23 +61,11 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
     };
   }, []);
 
-  const handleSelectStyle = async (modelId) => {
-    if (isSaving || selectedModel === modelId) return;
-    const previous = selectedModel;
+  const handleSelectStyle = (modelId) => {
+    if (selectedModel === modelId) return;
     setSelectedModel(modelId);
     setPreferredWritingStyle(modelId);
-    setIsSaving(true);
-    try {
-      await api.updateSettings({ model: modelId });
-      addToast('Writing style saved for this device.', 'success');
-    } catch {
-      // Even if remote runtime update fails, local X-AI-Model persistence still works;
-      // keep user choice unless unexpected validation error occurs
-      if (!previous) setSelectedModel(modelId);
-      addToast('Writing style saved for this device.', 'success');
-    } finally {
-      setIsSaving(false);
-    }
+    addToast('Writing style saved for this device.', 'success');
   };
 
   if (loading) {
@@ -179,36 +157,28 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
 
       {/* Writing Style Selector */}
       <div className="bg-craft-surface border border-craft-inputBorder rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm dark:shadow-md space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-serif text-lg text-craft-mainText">Writing Style</h2>
-          {isSaving && (
-            <span className="text-xs text-craft-mutedText">Saving...</span>
-          )}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <h2 className="font-serif text-lg text-craft-mainText">Writing Style</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {WRITING_STYLES.map((style) => {
             const isSelected = selectedModel === style.id;
             return (
               <button
                 key={style.id}
                 type="button"
-                disabled={isSaving}
                 onClick={() => handleSelectStyle(style.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] disabled:opacity-70 ${
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] flex flex-col justify-between gap-1.5 ${
                   isSelected
                     ? 'bg-craft-cardInset border-craft-primary'
                     : 'bg-craft-input border-craft-inputBorder hover:border-craft-primary/50 hover:bg-craft-surfaceHover'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-xs sm:text-sm text-craft-mainText">{style.name}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                    isSelected
-                      ? 'bg-craft-primary/15 text-craft-highlight border border-craft-primary/30'
-                      : 'bg-craft-surface text-craft-mutedText border border-craft-inputBorder'
-                  }`}>
-                    {isSelected ? 'Active' : style.badge}
-                  </span>
+                  {isSelected && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-craft-primary/15 text-craft-highlight border border-craft-primary/30 shrink-0">
+                      Active
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-craft-mutedText leading-snug">{style.description}</p>
               </button>
@@ -224,8 +194,8 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
           <span>Privacy &amp; Simplicity</span>
         </h3>
         <ul className="list-disc list-inside space-y-1 text-craft-mutedText">
-          <li>Your history, saved prompts, and preferences stay private to this device — no account needed.</li>
-          <li>Built-in automatic fallback keeps prompt generation fast even during busy hours.</li>
+          <li>Your history, saved prompts, and preferences stay private to this device.</li>
+          <li>No account needed — open PromptCraft and start writing right away.</li>
         </ul>
       </div>
     </div>

@@ -49,7 +49,7 @@ export default function Navbar({ currentTab, setCurrentTab, savedCount = 0, them
                   >
                     <Icon className={`w-4 h-4 ${isActive ? 'text-craft-primary' : 'text-craft-mutedText'}`} />
                     <span>{item.label}</span>
-                    {item.badge !== null && (
+                    {Boolean(item.badge) && (
                       <span className={`px-1.5 text-[10px] font-medium rounded-full ${
                         isActive 
                           ? 'bg-craft-primary text-craft-bg' 
@@ -121,7 +121,7 @@ export default function Navbar({ currentTab, setCurrentTab, savedCount = 0, them
             >
               <div className="relative flex items-center justify-center">
                 <Icon className={`w-5 h-5 transition-colors ${isActive ? 'text-craft-primary' : 'text-craft-mutedText'}`} />
-                {item.badge !== null && (
+                {Boolean(item.badge) && (
                   <span className="absolute -top-1 -right-2 px-1 text-[9px] font-bold bg-craft-primary text-craft-bg rounded-full min-w-[14px] text-center leading-tight">
                     {item.badge}
                   </span>

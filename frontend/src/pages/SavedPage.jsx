@@ -24,8 +24,7 @@ export default function SavedPage({
 
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(async () => {
-      setLoading(true);
+    const fetchSaved = async () => {
       try {
         const data = await api.getSaved(search, PAGE_SIZE, 0);
         if (active) {
@@ -41,7 +40,18 @@ export default function SavedPage({
           setLoading(false);
         }
       }
-    }, 250);
+    };
+
+    if (!search.trim()) {
+      void fetchSaved();
+      return () => {
+        active = false;
+      };
+    }
+
+    const timer = setTimeout(() => {
+      void fetchSaved();
+    }, 200);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -130,46 +140,50 @@ export default function SavedPage({
             Your favorite prompts, kept close at hand whenever you need them.
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          {prompts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft Saved Prompts');
-                addToast(`Downloaded ${prompts.length} saved prompt(s) as Markdown.`, 'success');
-              }}
-              className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-              title="Download saved prompts as Markdown"
-            >
-              <Download className="w-3.5 h-3.5 text-craft-accent" />
-              <span>Download all</span>
-            </button>
-          )}
-          <div className="text-xs text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl font-semibold">
-            {total} saved
+        {(prompts.length > 0 || total > 0) && (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {prompts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft Saved Prompts');
+                  addToast(`Downloaded ${prompts.length} saved prompt(s) as Markdown.`, 'success');
+                }}
+                className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                title="Download saved prompts as Markdown"
+              >
+                <Download className="w-3.5 h-3.5 text-craft-accent" />
+                <span>Download all</span>
+              </button>
+            )}
+            <div className="text-xs text-craft-accent px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl font-semibold">
+              {total} saved
+            </div>
           </div>
-        </div>
-      </div>
-
-      {/* Search Input */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-craft-mutedText/60 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search your saved prompts..."
-          className="w-full pl-10 sm:pl-11 pr-10 py-2.5 sm:py-3 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-base sm:text-sm text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-accent focus:ring-2 focus:ring-craft-accent/20 transition-all"
-        />
-        {search && (
-          <button
-            onClick={() => setSearch('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-craft-mutedText hover:text-craft-mainText p-1 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         )}
       </div>
+
+      {/* Search Input (only shown when there are saved prompts or an active search) */}
+      {(total > 0 || search.trim().length > 0) && (
+        <div className="relative">
+          <Search className="w-4 h-4 text-craft-mutedText/60 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search your saved prompts..."
+            className="w-full pl-10 sm:pl-11 pr-10 py-2.5 sm:py-3 bg-craft-input border border-craft-inputBorder rounded-xl sm:rounded-2xl text-base sm:text-sm text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-accent focus:ring-2 focus:ring-craft-accent/20 transition-all"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-craft-mutedText hover:text-craft-mainText p-1 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Content */}
       {loading ? (

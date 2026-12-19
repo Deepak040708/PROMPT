@@ -20,7 +20,8 @@ import {
   ChevronDown,
   ExternalLink,
   Share2,
-  Plus
+  Plus,
+  MoreHorizontal
 } from 'lucide-react';
 import { api } from '../api/client';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -164,6 +165,7 @@ export default function HomePage({
   const [isTogglingSave, setIsTogglingSave] = useState(false);
   const [copied, setCopied] = useState(false);
   const [openMenuVisible, setOpenMenuVisible] = useState(false);
+  const [moreMenuVisible, setMoreMenuVisible] = useState(false);
   const [placeholderState, setPlaceholderState] = useState({ promptKey: '', open: false, values: {} });
 
   // Non-destructive version history for iterations on the active prompt
@@ -178,6 +180,7 @@ export default function HomePage({
   const recognitionRef = useRef(null);
   const resultRef = useRef(null);
   const openMenuRef = useRef(null);
+  const moreMenuRef = useRef(null);
 
   const supportsSpeech =
     typeof window !== 'undefined' &&
@@ -198,14 +201,20 @@ export default function HomePage({
   }, []);
 
   useEffect(() => {
-    if (!openMenuVisible) return;
+    if (!openMenuVisible && !moreMenuVisible) return;
     const handleOutside = (e) => {
       if (openMenuRef.current && !openMenuRef.current.contains(e.target)) {
         setOpenMenuVisible(false);
       }
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setMoreMenuVisible(false);
+      }
     };
     const handleEsc = (e) => {
-      if (e.key === 'Escape') setOpenMenuVisible(false);
+      if (e.key === 'Escape') {
+        setOpenMenuVisible(false);
+        setMoreMenuVisible(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
@@ -213,7 +222,7 @@ export default function HomePage({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [openMenuVisible]);
+  }, [openMenuVisible, moreMenuVisible]);
 
   const updateIdea = (nextValue) => {
     setIdea(nextValue);
@@ -552,7 +561,7 @@ export default function HomePage({
           )}
 
           {/* Toolbar: Quiet Word Count & Primary Actions */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2.5 border-t border-craft-inputBorder/70">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
             <div className="flex items-center gap-3 text-xs text-craft-mutedText min-h-[20px]">
               {wordCount > 0 && (
                 <span>
@@ -599,7 +608,7 @@ export default function HomePage({
               <button
                 type="submit"
                 disabled={isGenerating || !idea.trim()}
-                className="flex-1 sm:flex-initial px-6 py-3 bg-craft-primary hover:bg-craft-primaryHover active:scale-[0.98] text-craft-bg font-semibold rounded-xl shadow-sm transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed select-none min-h-[46px] text-sm sm:text-base cursor-pointer"
+                className="flex-1 sm:flex-initial px-6 py-3 bg-craft-primary hover:bg-craft-primaryHover active:scale-[0.98] text-craft-bg font-semibold rounded-xl shadow-sm transition-all duration-200 flex items-center justify-center gap-2 border border-transparent disabled:bg-craft-cardInset disabled:text-craft-mutedText disabled:border-craft-cardBorder disabled:shadow-none disabled:cursor-not-allowed select-none min-h-[46px] text-sm sm:text-base cursor-pointer"
               >
                 {isGenerating ? (
                   <>
@@ -608,7 +617,7 @@ export default function HomePage({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4 text-craft-bg" />
+                    <Sparkles className="w-4 h-4 text-current" />
                     <span>Shape My Prompt</span>
                   </>
                 )}
@@ -775,18 +784,6 @@ export default function HomePage({
                   <span>{currentPrompt.is_saved ? 'Saved' : 'Save'}</span>
                 </button>
 
-                {/* Try Another */}
-                <button
-                  type="button"
-                  onClick={() => handleRegenerate(null, 'regenerate')}
-                  disabled={isRegenerating}
-                  className="px-3 py-2 rounded-xl text-xs font-medium bg-craft-input hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder transition-all flex items-center gap-1.5 disabled:opacity-50 min-h-[38px] active:scale-95 cursor-pointer"
-                  title="Try a fresh version"
-                >
-                  <RotateCw className={`w-3.5 h-3.5 text-craft-primary ${isRegenerating && activeRefineLabel === 'regenerate' ? 'animate-spin' : ''}`} />
-                  <span>{isRegenerating && activeRefineLabel === 'regenerate' ? 'Refreshing...' : 'Try Another'}</span>
-                </button>
-
                 {/* Refine Toggle */}
                 {!isEditing && (
                   <button
@@ -804,48 +801,79 @@ export default function HomePage({
                 )}
               </div>
 
-              {/* Quiet Secondary Icon Tools: Edit, Share (if supported), Download */}
-              <div className="flex items-center gap-1.5">
+              {/* Quiet More Menu: Try Another, Edit, Share, Download */}
+              <div className="relative" ref={moreMenuRef}>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!isEditing) {
-                      setEditText(resolvedPromptText);
-                    }
-                    setIsEditing(!isEditing);
-                  }}
+                  onClick={() => setMoreMenuVisible(!moreMenuVisible)}
                   className={`p-2 rounded-xl border transition-all min-w-[38px] min-h-[38px] flex items-center justify-center active:scale-95 cursor-pointer ${
-                    isEditing
-                      ? 'bg-craft-accent/15 text-craft-accent border-craft-accent/40'
+                    moreMenuVisible
+                      ? 'bg-craft-surfaceHover border-craft-primary text-craft-mainText'
                       : 'bg-craft-input hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border-craft-cardBorder'
                   }`}
-                  title={isEditing ? 'Cancel editing' : 'Edit text'}
-                  aria-label="Edit prompt"
+                  title="More actions"
+                  aria-label="More actions"
                 >
-                  <Edit3 className="w-4 h-4" />
+                  <MoreHorizontal className="w-4 h-4" />
                 </button>
 
-                {supportsShare && (
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    className="p-2 rounded-xl bg-craft-input hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border border-craft-cardBorder transition-all min-w-[38px] min-h-[38px] flex items-center justify-center active:scale-95 cursor-pointer"
-                    title="Share prompt"
-                    aria-label="Share prompt"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </button>
+                {moreMenuVisible && (
+                  <div className="absolute right-0 mt-1.5 w-48 bg-craft-surface border border-craft-cardBorder rounded-xl shadow-lg py-1.5 z-30 animate-fade-in">
+                    <button
+                      type="button"
+                      disabled={isRegenerating}
+                      onClick={() => {
+                        setMoreMenuVisible(false);
+                        handleRegenerate(null, 'regenerate');
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs text-craft-mainText hover:bg-craft-surfaceHover flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCw className={`w-3.5 h-3.5 text-craft-primary ${isRegenerating && activeRefineLabel === 'regenerate' ? 'animate-spin' : ''}`} />
+                      <span>{isRegenerating && activeRefineLabel === 'regenerate' ? 'Refreshing...' : 'Try another version'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuVisible(false);
+                        if (!isEditing) {
+                          setEditText(resolvedPromptText);
+                        }
+                        setIsEditing(!isEditing);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs text-craft-mainText hover:bg-craft-surfaceHover flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-craft-mutedText" />
+                      <span>{isEditing ? 'Cancel edit' : 'Edit text'}</span>
+                    </button>
+
+                    {supportsShare && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuVisible(false);
+                          handleShare();
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-xs text-craft-mainText hover:bg-craft-surfaceHover flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Share2 className="w-3.5 h-3.5 text-craft-mutedText" />
+                        <span>Share</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuVisible(false);
+                        handleDownload();
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs text-craft-mainText hover:bg-craft-surfaceHover flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-craft-mutedText" />
+                      <span>Download (.md)</span>
+                    </button>
+                  </div>
                 )}
-
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  className="p-2 rounded-xl bg-craft-input hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border border-craft-cardBorder transition-all min-w-[38px] min-h-[38px] flex items-center justify-center active:scale-95 cursor-pointer"
-                  title="Download as Markdown"
-                  aria-label="Download prompt"
-                >
-                  <Download className="w-4 h-4" />
-                </button>
               </div>
             </div>
 

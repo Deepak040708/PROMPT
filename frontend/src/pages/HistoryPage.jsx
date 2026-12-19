@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, History as HistoryIcon, Bookmark, RefreshCw, X, Download, Sparkles } from 'lucide-react';
+import { Search, History as HistoryIcon, RefreshCw, X, Download, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
 import PromptCard from '../components/PromptCard';
 import DeleteModal from '../components/DeleteModal';
@@ -14,7 +14,6 @@ export default function HistoryPage({
 }) {
   const [prompts, setPrompts] = useState([]);
   const [search, setSearch] = useState('');
-  const [savedFilter, setSavedFilter] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [total, setTotal] = useState(0);
@@ -27,12 +26,9 @@ export default function HistoryPage({
 
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(async () => {
-      setLoading(true);
+    const fetchHistory = async () => {
       try {
-        const data = savedFilter
-          ? await api.getSaved(search, PAGE_SIZE, 0)
-          : await api.getHistory(search, PAGE_SIZE, 0);
+        const data = await api.getHistory(search, PAGE_SIZE, 0);
         if (active) {
           setPrompts(data.prompts || []);
           setTotal(data.total || 0);
@@ -46,20 +42,29 @@ export default function HistoryPage({
           setLoading(false);
         }
       }
-    }, 250);
+    };
+
+    if (!search.trim()) {
+      void fetchHistory();
+      return () => {
+        active = false;
+      };
+    }
+
+    const timer = setTimeout(() => {
+      void fetchHistory();
+    }, 200);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, savedFilter, addToast]);
+  }, [search, addToast]);
 
   const handleLoadMore = async () => {
     if (loadingMore || prompts.length >= total) return;
     setLoadingMore(true);
     try {
-      const data = savedFilter
-        ? await api.getSaved(search, PAGE_SIZE, prompts.length)
-        : await api.getHistory(search, PAGE_SIZE, prompts.length);
+      const data = await api.getHistory(search, PAGE_SIZE, prompts.length);
       const nextItems = data.prompts || [];
       setPrompts((prev) => {
         const existingIds = new Set(prev.map((p) => p.id));
@@ -138,30 +143,32 @@ export default function HistoryPage({
             Everything you&apos;ve created on this device — search, tweak, or revisit anytime.
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          {prompts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft History');
-                addToast(`Downloaded ${prompts.length} prompt(s) as Markdown.`, 'success');
-              }}
-              className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-              title="Download visible history as Markdown"
-            >
-              <Download className="w-3.5 h-3.5 text-craft-primary" />
-              <span>Download all</span>
-            </button>
-          )}
-          <div className="text-xs text-craft-mutedText px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl">
-            {total} {total === 1 ? 'prompt' : 'prompts'}
+        {(prompts.length > 0 || total > 0) && (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {prompts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  downloadPromptsCollectionAsMarkdown(prompts, 'PromptCraft History');
+                  addToast(`Downloaded ${prompts.length} prompt(s) as Markdown.`, 'success');
+                }}
+                className="text-xs font-medium text-craft-mainText hover:text-craft-highlight px-3 py-1.5 bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                title="Download visible history as Markdown"
+              >
+                <Download className="w-3.5 h-3.5 text-craft-primary" />
+                <span>Download all</span>
+              </button>
+            )}
+            <div className="text-xs text-craft-mutedText px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-xl">
+              {total} {total === 1 ? 'prompt' : 'prompts'}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-        <div className="relative flex-1">
+      {/* Search Bar (only shown when there are prompts or an active search) */}
+      {(total > 0 || search.trim().length > 0) && (
+        <div className="relative">
           <Search className="w-4 h-4 text-craft-mutedText/60 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -179,32 +186,7 @@ export default function HistoryPage({
             </button>
           )}
         </div>
-
-        {/* Filter buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSavedFilter(false)}
-            className={`flex-1 sm:flex-initial px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-xs font-semibold transition-all cursor-pointer min-h-[42px] flex items-center justify-center ${
-              !savedFilter
-                ? 'bg-craft-primary text-craft-bg shadow-sm'
-                : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mutedText border border-craft-inputBorder'
-            }`}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setSavedFilter(true)}
-            className={`flex-1 sm:flex-initial px-4 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] ${
-              savedFilter
-                ? 'bg-craft-accent text-craft-bg shadow-sm'
-                : 'bg-craft-surface hover:bg-craft-surfaceHover text-craft-mutedText border border-craft-inputBorder'
-            }`}
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span>Saved</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Prompts List */}
       {loading ? (
