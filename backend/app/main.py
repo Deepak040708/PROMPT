@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,10 +11,22 @@ from .config import settings
 from .database import init_db
 from .routes import prompts, settings as settings_routes
 
+logger = logging.getLogger("promptcraft.main")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize SQLite database and tables
-    init_db()
+    # Create tables on start-up. A failure here must not stop the app from
+    # booting: the schema is created lazily on the first query as well.
+    try:
+        init_db()
+    except Exception as exc:
+        logger.error("Database initialisation failed (will retry on first request): %s", exc)
+    if os.getenv("VERCEL") and not settings.uses_postgres:
+        logger.warning(
+            "Running on Vercel with SQLite in /tmp: history is NOT durable. "
+            "Set DATABASE_URL to a hosted Postgres database to keep history."
+        )
     yield
 
 app = FastAPI(
@@ -56,7 +69,9 @@ async def health_check():
         "app": "PromptCraft",
         "version": "1.1.0",
         "ai_configured": settings.is_configured,
-        "model": settings.ai_model
+        "model": settings.ai_model,
+        "database": "postgres" if settings.uses_postgres else "sqlite",
+        "durable_history": settings.uses_postgres or not os.getenv("VERCEL"),
     }
 
 # If frontend is built, serve static files
