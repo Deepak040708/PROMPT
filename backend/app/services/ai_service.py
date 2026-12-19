@@ -170,7 +170,58 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
         detail="AI service is momentarily experiencing high demand across providers. Please retry in a moment."
     )
 
-ALLOWED_CLIENT_MODELS = set(FALLBACK_MODELS) | {m["id"] for m in RECOMMENDED_MODELS}
+OPENAI_MODELS = {"gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"}
+ALLOWED_CLIENT_MODELS = set(FALLBACK_MODELS) | {m["id"] for m in RECOMMENDED_MODELS} | OPENAI_MODELS
+
+
+async def call_openai_api(system_prompt: str, user_text: str, temperature: float = 0.7, model_name: Optional[str] = None) -> str:
+    """Call OpenAI Chat Completions API requesting strict JSON output."""
+    if not settings.has_openai_key:
+        raise HTTPException(
+            status_code=400,
+            detail="OpenAI API Key is missing. Configure OPENAI_API_KEY in backend/.env or environment variables."
+        )
+
+    target_model = model_name if model_name in OPENAI_MODELS else (settings.openai_model or "gpt-4o-mini")
+    json_contract = (
+        '\n\nReturn valid JSON with exact keys: '
+        '"generated_prompt" (string), "language_detected" (string), '
+        '"clarification_question" (string or null).'
+    )
+    url = f"{settings.openai_base_url.rstrip('/')}/chat/completions"
+    payload = {
+        "model": target_model,
+        "temperature": temperature,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system_prompt + json_contract},
+            {"role": "user", "content": user_text},
+        ],
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {settings.openai_api_key}",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(url, json=payload, headers=headers)
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="OpenAI request timed out. Please retry in a moment.")
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"OpenAI connection error: {str(e)}")
+
+    if response.status_code == 200:
+        data = response.json()
+        choices = data.get("choices", [])
+        if choices:
+            return choices[0].get("message", {}).get("content", "")
+
+    error_data = response.json() if "application/json" in response.headers.get("content-type", "") else {}
+    err_msg = error_data.get("error", {}).get("message", response.text)
+    if response.status_code in (401, 403):
+        raise HTTPException(status_code=400, detail=f"Invalid OpenAI API key: {err_msg}")
+    raise HTTPException(status_code=503, detail=f"OpenAI temporarily unavailable: {err_msg[:180]}")
 
 
 def _resolve_candidate_models(preferred_model: Optional[str] = None) -> List[str]:
@@ -205,6 +256,93 @@ def _parse_ai_response(raw_text: str) -> Dict[str, Any]:
         }
 
 
+def _build_gemini_payload(system_prompt: str, user_text: str, temperature: float) -> dict:
+    return {
+        "system_instruction": {
+            "parts": [{"text": system_prompt}]
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [{"text": user_text}]
+            }
+        ],
+        "generationConfig": {
+            "temperature": temperature,
+            "response_mime_type": "application/json",
+            "response_schema": {
+                "type": "OBJECT",
+                "properties": {
+                    "generated_prompt": {
+                        "type": "STRING",
+                        "description": "The polished, ready-to-use text prompt"
+                    },
+                    "language_detected": {
+                        "type": "STRING",
+                        "description": "Detected input language or mixture"
+                    },
+                    "clarification_question": {
+                        "type": "STRING",
+                        "description": "Short clarification question if applicable, else null"
+                    }
+                },
+                "required": ["generated_prompt", "language_detected"]
+            }
+        }
+    }
+
+
+async def _execute_ai_generation(
+    system_prompt: str,
+    user_text: str,
+    temperature: float,
+    preferred_model: Optional[str],
+    action_label: str,
+) -> Dict[str, Any]:
+    if not settings.has_gemini_key and not settings.has_openai_key:
+        raise HTTPException(
+            status_code=400,
+            detail="AI API Key is missing. Please configure a Gemini or OpenAI API key in backend/.env or environment settings."
+        )
+
+    cleaned_preferred = preferred_model.strip() if preferred_model else None
+    prefer_openai = bool(cleaned_preferred and cleaned_preferred in OPENAI_MODELS and settings.has_openai_key)
+
+    if prefer_openai or not settings.has_gemini_key:
+        raw_text = await call_openai_api(system_prompt, user_text, temperature=temperature, model_name=cleaned_preferred)
+        return _parse_ai_response(raw_text)
+
+    models = _resolve_candidate_models(cleaned_preferred)
+    payload = _build_gemini_payload(system_prompt, user_text, temperature)
+
+    try:
+        raw_text = await call_gemini_api(payload, models)
+    except HTTPException as gemini_err:
+        if settings.has_openai_key and gemini_err.status_code != 400:
+            logger.warning("Gemini unavailable (%s); failing over cleanly to OpenAI.", gemini_err.detail)
+            try:
+                raw_text = await call_openai_api(system_prompt, user_text, temperature=temperature)
+            except HTTPException as openai_err:
+                logger.warning("OpenAI backup also unavailable (%s).", openai_err.detail)
+                raise gemini_err
+        else:
+            raise
+    except Exception as e:
+        if settings.has_openai_key:
+            logger.warning("Gemini error (%s); failing over cleanly to OpenAI.", str(e))
+            try:
+                raw_text = await call_openai_api(system_prompt, user_text, temperature=temperature)
+            except Exception as openai_err:
+                logger.warning("OpenAI backup failed (%s).", str(openai_err))
+                logger.exception("Unexpected error during %s", action_label)
+                raise HTTPException(status_code=502, detail=f"{action_label} error: {str(e)}")
+        else:
+            logger.exception("Unexpected error during %s", action_label)
+            raise HTTPException(status_code=502, detail=f"{action_label} error: {str(e)}")
+
+    return _parse_ai_response(raw_text)
+
+
 async def generate_prompt(
     idea: str,
     purpose: Optional[str] = None,
@@ -213,62 +351,15 @@ async def generate_prompt(
     constraints: Optional[str] = None,
     preferred_model: Optional[str] = None
 ) -> Dict[str, Any]:
-    if not settings.ai_api_key:
-        raise HTTPException(
-            status_code=400,
-            detail="AI API Key is missing. Please configure your API key in backend/.env or through the Settings page."
-        )
-
-    models = _resolve_candidate_models(preferred_model)
     user_prompt_text = build_prompt_payload(idea, purpose, context, output_format, constraints)
-
-    payload = {
-        "system_instruction": {
-            "parts": [{"text": SYSTEM_INSTRUCTION}]
-        },
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": f"Transform this rough user idea and options into a high-grade, structured AI prompt:\n\n{user_prompt_text}"
-                    }
-                ]
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.7,
-            "response_mime_type": "application/json",
-            "response_schema": {
-                "type": "OBJECT",
-                "properties": {
-                    "generated_prompt": {
-                        "type": "STRING",
-                        "description": "The polished, detailed, production-ready text prompt"
-                    },
-                    "language_detected": {
-                        "type": "STRING",
-                        "description": "Detected input language or mixture"
-                    },
-                    "clarification_question": {
-                        "type": "STRING",
-                        "description": "Short clarification question if input is ambiguous, otherwise leave blank or null"
-                    }
-                },
-                "required": ["generated_prompt", "language_detected"]
-            }
-        }
-    }
-
-    try:
-        raw_text = await call_gemini_api(payload, models)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Unexpected error during prompt generation")
-        raise HTTPException(status_code=502, detail=f"Prompt generation error: {str(e)}")
-
-    return _parse_ai_response(raw_text)
+    full_user_text = f"Transform this rough user idea and options into a high-grade, structured AI prompt:\n\n{user_prompt_text}"
+    return await _execute_ai_generation(
+        system_prompt=SYSTEM_INSTRUCTION,
+        user_text=full_user_text,
+        temperature=0.7,
+        preferred_model=preferred_model,
+        action_label="Prompt generation",
+    )
 
 
 async def regenerate_prompt(
@@ -281,13 +372,6 @@ async def regenerate_prompt(
     preferred_model: Optional[str] = None,
     current_prompt: Optional[str] = None
 ) -> Dict[str, Any]:
-    if not settings.ai_api_key:
-        raise HTTPException(
-            status_code=400,
-            detail="AI API Key is missing. Please configure your API key in backend/.env or through the Settings page."
-        )
-
-    models = _resolve_candidate_models(preferred_model)
     has_refinement = bool(instruction and instruction.strip() and current_prompt and current_prompt.strip())
     user_prompt_text = build_prompt_payload(
         idea,
@@ -304,51 +388,10 @@ async def regenerate_prompt(
         if has_refinement
         else "Transform this rough user idea into a fresh, distinct alternative AI prompt:"
     )
-
-    payload = {
-        "system_instruction": {
-            "parts": [{"text": SYSTEM_INSTRUCTION + "\n\n" + REGENERATE_MODIFIER}]
-        },
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": f"{action_lead}\n\n{user_prompt_text}"
-                    }
-                ]
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.45 if has_refinement else 0.85,
-            "response_mime_type": "application/json",
-            "response_schema": {
-                "type": "OBJECT",
-                "properties": {
-                    "generated_prompt": {
-                        "type": "STRING",
-                        "description": "The fresh, distinctive alternative prompt"
-                    },
-                    "language_detected": {
-                        "type": "STRING",
-                        "description": "Detected input language"
-                    },
-                    "clarification_question": {
-                        "type": "STRING",
-                        "description": "Short clarification question if applicable, else null"
-                    }
-                },
-                "required": ["generated_prompt", "language_detected"]
-            }
-        }
-    }
-
-    try:
-        raw_text = await call_gemini_api(payload, models)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Unexpected error during prompt regeneration")
-        raise HTTPException(status_code=502, detail=f"Prompt regeneration error: {str(e)}")
-
-    return _parse_ai_response(raw_text)
+    return await _execute_ai_generation(
+        system_prompt=SYSTEM_INSTRUCTION + "\n\n" + REGENERATE_MODIFIER,
+        user_text=f"{action_lead}\n\n{user_prompt_text}",
+        temperature=0.45 if has_refinement else 0.85,
+        preferred_model=preferred_model,
+        action_label="Prompt regeneration",
+    )

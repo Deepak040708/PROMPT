@@ -6,17 +6,31 @@ from ..services.ai_service import generate_prompt, RECOMMENDED_MODELS, FALLBACK_
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
-@router.get("", response_model=SettingsResponse)
-async def get_settings():
+def _build_settings_response() -> SettingsResponse:
+    models = list(RECOMMENDED_MODELS)
+    if settings.has_openai_key:
+        models.append({
+            "id": settings.openai_model or "gpt-4o-mini",
+            "name": f"OpenAI ({settings.openai_model or 'gpt-4o-mini'})",
+            "badge": "Backup • OpenAI",
+            "description": "Fast, dependable OpenAI model used on demand or automatically if Gemini spikes."
+        })
     return SettingsResponse(
         configured=settings.is_configured,
         model=settings.ai_model,
         has_api_key=bool(settings.ai_api_key),
         masked_api_key=settings.masked_api_key,
+        has_openai_key=settings.has_openai_key,
+        openai_model=settings.openai_model,
         base_url=settings.ai_base_url,
-        recommended_models=RECOMMENDED_MODELS,
+        recommended_models=models,
         fallback_models=FALLBACK_MODELS
     )
+
+
+@router.get("", response_model=SettingsResponse)
+async def get_settings():
+    return _build_settings_response()
 
 import hmac
 import os
@@ -42,27 +56,22 @@ async def update_settings(
     x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token"),
 ):
     _ensure_settings_mutation_allowed(x_admin_token)
-    if req.api_key is not None:
-        settings.update_runtime(api_key=req.api_key)
-    if req.model is not None:
-        settings.update_runtime(model=req.model)
+    if req.api_key is not None or req.model is not None or req.openai_api_key is not None or req.openai_model is not None:
+        settings.update_runtime(
+            api_key=req.api_key,
+            model=req.model,
+            openai_api_key=req.openai_api_key,
+            openai_model=req.openai_model,
+        )
 
-    return SettingsResponse(
-        configured=settings.is_configured,
-        model=settings.ai_model,
-        has_api_key=bool(settings.ai_api_key),
-        masked_api_key=settings.masked_api_key,
-        base_url=settings.ai_base_url,
-        recommended_models=RECOMMENDED_MODELS,
-        fallback_models=FALLBACK_MODELS
-    )
+    return _build_settings_response()
 
 @router.post("/test")
 async def test_connection():
     if not settings.is_configured:
         raise HTTPException(
             status_code=400,
-            detail="AI API Key is not configured. Please supply a valid Gemini API key."
+            detail="AI API Key is not configured. Please supply a valid Gemini or OpenAI API key."
         )
 
     start_time = time.time()

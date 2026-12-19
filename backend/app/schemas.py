@@ -56,6 +56,8 @@ class SettingsResponse(BaseModel):
     model: str
     has_api_key: bool
     masked_api_key: str
+    has_openai_key: bool = False
+    openai_model: str = "gpt-4o-mini"
     base_url: str
     recommended_models: List[RecommendedModelInfo] = []
     fallback_models: List[str] = []
@@ -63,3 +65,5 @@ class SettingsResponse(BaseModel):
 class SettingsUpdateRequest(BaseModel):
     api_key: Optional[str] = None
     model: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    openai_model: Optional[str] = None

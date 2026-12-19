@@ -118,7 +118,9 @@ async def test_special_characters_and_long_prompts():
 @pytest.mark.asyncio
 async def test_missing_credentials_handling():
     original_key = settings.ai_api_key
+    original_openai = settings.openai_api_key
     settings.ai_api_key = ""
+    settings.openai_api_key = ""
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             res = await ac.post("/api/prompts/generate", json={"idea": "Testing missing key error"})
@@ -126,15 +128,21 @@ async def test_missing_credentials_handling():
             assert "AI API Key is missing" in res.json()["detail"]
     finally:
         settings.ai_api_key = original_key
+        settings.openai_api_key = original_openai
 
 @pytest.mark.asyncio
 async def test_mocked_provider_failure():
-    # Test graceful error propagation without calling external network
-    with patch("backend.app.services.ai_service.call_gemini_api", side_effect=Exception("Simulated provider network failure")):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-            res = await ac.post("/api/prompts/generate", json={"idea": "Testing provider error"})
-            assert res.status_code == 502
-            assert "Simulated provider network failure" in res.json()["detail"]
+    # Test graceful error propagation when no backup provider is active
+    original_openai = settings.openai_api_key
+    settings.openai_api_key = ""
+    try:
+        with patch("backend.app.services.ai_service.call_gemini_api", side_effect=Exception("Simulated provider network failure")):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                res = await ac.post("/api/prompts/generate", json={"idea": "Testing provider error"})
+                assert res.status_code == 502
+                assert "Simulated provider network failure" in res.json()["detail"]
+    finally:
+        settings.openai_api_key = original_openai
 
 @pytest.mark.asyncio
 async def test_settings_endpoints():
@@ -338,6 +346,34 @@ async def test_production_settings_lockdown_and_rate_limiter(monkeypatch):
             headers={"X-Admin-Token": "wrong"},
         )
         assert res_wrong.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_openai_support_and_gemini_failover():
+    from fastapi import HTTPException
+    original_gemini = settings.ai_api_key
+    original_openai = settings.openai_api_key
+    settings.ai_api_key = "fake-gemini-key"
+    settings.openai_api_key = "sk-test-openai-key"
+    try:
+        mock_openai_json = '{"generated_prompt": "OpenAI fallback prompt", "language_detected": "English", "clarification_question": null}'
+        with patch("backend.app.services.ai_service.call_gemini_api", side_effect=HTTPException(status_code=503, detail="Overloaded")), \
+             patch("backend.app.services.ai_service.call_openai_api", return_value=mock_openai_json) as mock_openai:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                res = await ac.post("/api/prompts/generate", json={"idea": "Write a thank you note"})
+                assert res.status_code == 200 or res.status_code == 201
+                assert res.json()["generated_prompt"] == "OpenAI fallback prompt"
+                assert mock_openai.called
+
+                res_settings = await ac.get("/api/settings")
+                assert res_settings.status_code == 200
+                data = res_settings.json()
+                assert data["has_openai_key"] is True
+                assert any(m["id"] == settings.openai_model for m in data["recommended_models"])
+    finally:
+        settings.ai_api_key = original_gemini
+        settings.openai_api_key = original_openai
+
 
 
 
