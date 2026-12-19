@@ -159,6 +159,30 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
         detail="AI service is momentarily experiencing high demand across providers. Please retry in a moment."
     )
 
+def _parse_ai_response(raw_text: str) -> Dict[str, Any]:
+    """Parse structured JSON output and normalize empty/null clarification strings."""
+    try:
+        parsed = json.loads(raw_text)
+        clarification = parsed.get("clarification_question")
+        if isinstance(clarification, str):
+            cleaned = clarification.strip()
+            clarification = None if cleaned.lower() in ("", "null", "none", "n/a") else cleaned
+        else:
+            clarification = None
+
+        return {
+            "generated_prompt": (parsed.get("generated_prompt") or "").strip(),
+            "language_detected": (parsed.get("language_detected") or "English").strip(),
+            "clarification_question": clarification
+        }
+    except json.JSONDecodeError:
+        return {
+            "generated_prompt": raw_text.strip(),
+            "language_detected": "English",
+            "clarification_question": None
+        }
+
+
 async def generate_prompt(
     idea: str,
     purpose: Optional[str] = None,
@@ -221,19 +245,8 @@ async def generate_prompt(
         logger.exception("Unexpected error during prompt generation")
         raise HTTPException(status_code=502, detail=f"Prompt generation error: {str(e)}")
 
-    try:
-        parsed = json.loads(raw_text)
-        return {
-            "generated_prompt": parsed.get("generated_prompt", "").strip(),
-            "language_detected": parsed.get("language_detected", "English").strip(),
-            "clarification_question": parsed.get("clarification_question") or None
-        }
-    except json.JSONDecodeError:
-        return {
-            "generated_prompt": raw_text.strip(),
-            "language_detected": "English",
-            "clarification_question": None
-        }
+    return _parse_ai_response(raw_text)
+
 
 async def regenerate_prompt(
     idea: str,
@@ -298,16 +311,4 @@ async def regenerate_prompt(
         logger.exception("Unexpected error during prompt regeneration")
         raise HTTPException(status_code=502, detail=f"Prompt regeneration error: {str(e)}")
 
-    try:
-        parsed = json.loads(raw_text)
-        return {
-            "generated_prompt": parsed.get("generated_prompt", "").strip(),
-            "language_detected": parsed.get("language_detected", "English").strip(),
-            "clarification_question": parsed.get("clarification_question") or None
-        }
-    except json.JSONDecodeError:
-        return {
-            "generated_prompt": raw_text.strip(),
-            "language_detected": "English",
-            "clarification_question": None
-        }
+    return _parse_ai_response(raw_text)

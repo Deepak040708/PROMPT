@@ -6,8 +6,6 @@ import HistoryPage from './pages/HistoryPage';
 import SavedPage from './pages/SavedPage';
 import SettingsPage from './pages/SettingsPage';
 import { api } from './api/client';
-import { Lock } from 'lucide-react';
-import LogoMark from './components/LogoMark';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState('home');
@@ -136,25 +134,9 @@ export default function App() {
         )}
 
         {currentTab === 'settings' && (
-          <SettingsPage addToast={addToast} />
+          <SettingsPage addToast={addToast} theme={theme} setTheme={setTheme} />
         )}
       </main>
-
-      {/* Warm Human Footer */}
-      <footer className="mb-16 sm:mb-0 border-t border-craft-borderSubtle bg-craft-surface/60 py-6 sm:py-8 text-xs text-craft-mutedText">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <LogoMark className="w-4 h-4" />
-            <span className="font-semibold text-craft-mainText">PromptCraft</span>
-            <span className="text-craft-mutedText">— Turn rough ideas into clear words</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-craft-mutedText text-xs">
-            <Lock className="w-3.5 h-3.5 text-craft-primary" />
-            <span>Private to this device</span>
-          </div>
-        </div>
-      </footer>
 
       {/* Toast Notification Container */}
       <Toast toasts={toasts} onDismiss={dismissToast} />
