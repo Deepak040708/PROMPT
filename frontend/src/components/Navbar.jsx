@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles, History, Bookmark, Settings as SettingsIcon, Sun, Moon } from 'lucide-react';
+import LogoMark from './LogoMark';
 
 export default function Navbar({ currentTab, setCurrentTab, savedCount = 0, theme = 'light', toggleTheme }) {
   const navItems = [
@@ -22,7 +23,7 @@ export default function Navbar({ currentTab, setCurrentTab, savedCount = 0, them
             className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group select-none"
           >
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-craft-input border border-craft-cardBorder p-0.5 shadow-sm group-hover:border-craft-primary transition-all duration-300 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-craft-primary group-hover:scale-110 transition-transform duration-300" />
+              <LogoMark className="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-105 transition-transform duration-300" />
             </div>
             <div>
               <div className="flex items-center gap-2">
