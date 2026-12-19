@@ -41,7 +41,7 @@ PromptCraft is an intelligent, full-stack web application that transforms rough 
 |---|---|
 | **Frontend** | React 19, Vite 8, Tailwind CSS 3, Lucide React, Oxlint |
 | **Backend** | Python 3.12+, FastAPI, Uvicorn, Pydantic v2, HTTPX |
-| **Database** | SQLite3 (`prompts.db` locally / `/tmp/prompts.db` on Vercel) with backward-compatible schema migrations. **Note:** `/tmp` on Vercel is ephemeral and not shared between serverless instances, so server-side history there is best-effort. Use a hosted database (Neon, Turso, Supabase) for durable history. |
+| **Database** | SQLite3 by default (`prompts.db` locally / `/tmp/prompts.db` on Vercel), or hosted **Postgres** when `DATABASE_URL` is set (Neon, Supabase, Vercel Postgres). Schema migrations are automatic. **Note:** `/tmp` on Vercel is ephemeral, so without `DATABASE_URL` server-side history there is best-effort. |
 | **AI Integration** | Google Gemini Engine (`gemini-3.5-flash-lite` default with 7-model high-availability failover cascade) |
 | **Testing & Lint** | Pytest, Pytest-Asyncio, HTTPX ASGI Client, Oxlint |
 
@@ -66,7 +66,7 @@ PROMPT/
 │   │   └── services/
 │   │       └── ai_service.py    # Gemini engine, presets & 2-pass fast failover
 │   ├── tests/
-│   │   ├── test_api.py          # Pytest unit & integration test suite (10 tests)
+│   │   ├── test_api.py          # Pytest unit & integration test suite (28 tests)
 │   │   └── verify_live.py       # Live server end-to-end verification script
 │   ├── requirements.txt
 │   └── .env
@@ -132,10 +132,22 @@ npm.cmd run dev --prefix frontend
 
 ---
 
+## 💾 Durable History on Vercel (Postgres)
+
+By default the app uses SQLite, and on Vercel that file lives in `/tmp`, which is wiped on cold starts. To keep history:
+
+1. Create a free Postgres database (for example at [Neon](https://neon.tech)) and copy its **pooled** connection string.
+2. In Vercel → Project → Settings → Environment Variables, add `DATABASE_URL` with that value, then redeploy.
+3. Open `/api/health`. It should show `"database": "postgres"` and `"durable_history": true`.
+
+Tables are created automatically on the first request. No code changes are needed, and removing `DATABASE_URL` switches back to SQLite.
+
+---
+
 ## 🧪 Verification & Quality Checks
 
 ```powershell
-# Backend automated test suite (10 tests)
+# Backend automated test suite (28 tests)
 python -m pytest backend/tests/test_api.py -v
 
 # Frontend linter (0 warnings, 0 errors)

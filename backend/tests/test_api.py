@@ -5,7 +5,7 @@ from unittest.mock import patch
 from httpx import AsyncClient, ASGITransport
 
 from backend.app.config import settings
-from backend.app.database import init_db, insert_prompt
+from backend.app.database import init_db, insert_prompt, get_connection
 from backend.app.main import app
 
 TEST_DEVICE = "test-device-0001"
@@ -19,6 +19,11 @@ def setup_test_db(tmp_path):
     test_db = tmp_path / "test_prompts.db"
     settings.database_path = str(test_db)
     init_db()
+    if settings.uses_postgres:
+        # Shared Postgres database: start every test from an empty table.
+        conn = get_connection()
+        with conn:
+            conn.execute("TRUNCATE TABLE prompts")
     prompt_rate_limiter.clear()
     yield
     if test_db.exists():
@@ -566,3 +571,47 @@ async def test_cors_only_allows_known_origins():
         blocked = await ac.get("/api/health", headers={"Origin": "https://evil.example"})
         assert "access-control-allow-origin" not in blocked.headers
         assert "access-control-allow-credentials" not in allowed.headers
+
+
+def test_clean_database_url_strips_unsupported_params():
+    from backend.app.config import clean_database_url
+
+    assert clean_database_url("") == ""
+    assert clean_database_url("  ") == ""
+    url = "postgres://user:pw@host.example/db?sslmode=require&supa=base-pooler.x"
+    assert clean_database_url(url) == "postgres://user:pw@host.example/db?sslmode=require"
+    plain = "postgresql://user:pw@host.example/db"
+    assert clean_database_url(plain) == plain
+
+
+@pytest.mark.asyncio
+async def test_health_reports_database_backend():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        data = (await ac.get("/api/health")).json()
+        assert data["database"] == ("postgres" if settings.uses_postgres else "sqlite")
+        assert isinstance(data["durable_history"], bool)
+
+
+@pytest.mark.asyncio
+async def test_toggle_save_without_explicit_value_flips_state():
+    insert_prompt("p-toggle", "idea", "prompt", device_id=TEST_DEVICE)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
+        first = await ac.patch("/api/prompts/p-toggle/save")
+        assert first.json()["is_saved"] is True
+        second = await ac.patch("/api/prompts/p-toggle/save")
+        assert second.json()["is_saved"] is False
+        other = await ac.patch("/api/prompts/p-toggle/save", headers={"X-Device-ID": "someone-else"})
+        assert other.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_search_is_case_insensitive_and_paginates():
+    for i in range(5):
+        insert_prompt(f"p-page-{i}", f"Study plan number {i}", "Make a plan", device_id=TEST_DEVICE)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
+        res = await ac.get("/api/prompts/history", params={"search": "STUDY PLAN", "limit": 2, "offset": 0})
+        body = res.json()
+        assert body["total"] == 5
+        assert len(body["prompts"]) == 2
+        res2 = await ac.get("/api/prompts/history", params={"search": "study plan", "limit": 2, "offset": 4})
+        assert len(res2.json()["prompts"]) == 1
