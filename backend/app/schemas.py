@@ -37,7 +37,6 @@ class PromptResponse(BaseModel):
     language_detected: Optional[str] = None
     clarification_question: Optional[str] = None
     is_saved: bool
-    device_id: Optional[str] = None
     created_at: str
     updated_at: str
 

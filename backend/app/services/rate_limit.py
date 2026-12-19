@@ -50,8 +50,17 @@ class SlidingWindowRateLimiter:
 prompt_rate_limiter = SlidingWindowRateLimiter(max_requests=25, window_seconds=60)
 
 
-def resolve_rate_limit_key(request: Optional[Request], device_id: Optional[str]) -> str:
-    """Derive a stable per-client key from device_id and forwarded client IP."""
+def resolve_rate_limit_key(request: Optional[Request], device_id: Optional[str] = None) -> str:
+    """Derive the rate-limit key from the client IP.
+
+    The device ID is client-supplied, so it must NOT be part of the key:
+    otherwise rotating the X-Device-ID header would give a fresh bucket on
+    every request. The parameter is kept for call-site compatibility.
+
+    Note: the limiter is in-memory, so on serverless platforms each warm
+    instance keeps its own counters. It is a best-effort guard; use a shared
+    store (e.g. Redis/Upstash) for strict global limits.
+    """
     ip = "unknown"
     if request is not None:
         forwarded = request.headers.get("x-forwarded-for")
@@ -59,5 +68,4 @@ def resolve_rate_limit_key(request: Optional[Request], device_id: Optional[str])
             ip = forwarded.split(",")[0].strip() or ip
         elif request.client and request.client.host:
             ip = request.client.host
-    clean_device = (device_id or "").strip()[:100]
-    return f"{clean_device}:{ip}" if clean_device else f"ip:{ip}"
+    return f"ip:{ip}"

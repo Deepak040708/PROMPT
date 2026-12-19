@@ -1,8 +1,12 @@
+import hmac
+import os
 import time
-from fastapi import APIRouter, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Header, HTTPException, Request
 from ..config import settings
 from ..schemas import SettingsResponse, SettingsUpdateRequest
 from ..services.ai_service import generate_prompt, RECOMMENDED_MODELS, FALLBACK_MODELS
+from ..services.rate_limit import prompt_rate_limiter, resolve_rate_limit_key
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -31,12 +35,6 @@ def _build_settings_response() -> SettingsResponse:
 @router.get("", response_model=SettingsResponse)
 async def get_settings():
     return _build_settings_response()
-
-import hmac
-import os
-from typing import Optional
-from fastapi import Header, HTTPException
-
 
 def _ensure_settings_mutation_allowed(admin_token: Optional[str]) -> None:
     """Block unauthenticated server-wide settings overwrites on Vercel production."""
@@ -67,7 +65,15 @@ async def update_settings(
     return _build_settings_response()
 
 @router.post("/test")
-async def test_connection():
+async def test_connection(
+    request: Request,
+    x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token"),
+):
+    # This endpoint makes a real (billable) AI call, so it is rate limited and,
+    # in production, restricted to the admin token like the settings update.
+    _ensure_settings_mutation_allowed(x_admin_token)
+    prompt_rate_limiter.check(resolve_rate_limit_key(request))
+
     if not settings.is_configured:
         raise HTTPException(
             status_code=400,

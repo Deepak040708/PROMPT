@@ -3,10 +3,20 @@ import datetime
 from typing import Optional, List, Dict, Any
 from .config import settings
 
+
 def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(settings.database_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _require_device(device_id: Optional[str]) -> str:
+    """Every read/write is scoped to one device. Refuse to run unscoped queries."""
+    cleaned = (device_id or "").strip()
+    if not cleaned:
+        raise ValueError("device_id is required for all prompt queries.")
+    return cleaned
+
 
 def init_db():
     conn = get_connection()
@@ -50,6 +60,7 @@ def init_db():
     finally:
         conn.close()
 
+
 def insert_prompt(
     prompt_id: str,
     original_idea: str,
@@ -63,6 +74,7 @@ def insert_prompt(
     is_saved: bool = False,
     device_id: Optional[str] = None
 ) -> Dict[str, Any]:
+    device_id = _require_device(device_id)
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     conn = get_connection()
     try:
@@ -95,20 +107,43 @@ def insert_prompt(
     finally:
         conn.close()
 
+
 def get_prompt_by_id(prompt_id: str, device_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    device_id = _require_device(device_id)
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        if device_id:
-            cursor.execute("SELECT * FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
-        else:
-            cursor.execute("SELECT * FROM prompts WHERE id = ?", (prompt_id,))
+        cursor.execute("SELECT * FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
         row = cursor.fetchone()
         if not row:
             return None
         return dict(row)
     finally:
         conn.close()
+
+
+def _escape_like(term: str) -> str:
+    """Escape LIKE wildcards so user input is matched literally."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _build_filters(search: Optional[str], saved_only: bool, device_id: str):
+    query = " WHERE device_id = ?"
+    params: list = [device_id]
+
+    if saved_only:
+        query += " AND is_saved = 1"
+
+    if search and search.strip():
+        query += (
+            " AND (original_idea LIKE ? ESCAPE '\\' OR generated_prompt LIKE ? ESCAPE '\\'"
+            " OR purpose LIKE ? ESCAPE '\\' OR context LIKE ? ESCAPE '\\')"
+        )
+        term = f"%{_escape_like(search.strip())}%"
+        params.extend([term, term, term, term])
+
+    return query, params
+
 
 def list_prompts(
     search: Optional[str] = None,
@@ -117,119 +152,80 @@ def list_prompts(
     limit: int = 100,
     offset: int = 0
 ) -> List[Dict[str, Any]]:
+    device_id = _require_device(device_id)
     conn = get_connection()
     try:
-        cursor = conn.cursor()
-        query = "SELECT * FROM prompts WHERE 1=1"
-        params: list = []
-
-        if device_id:
-            query += " AND (device_id = ?)"
-            params.append(device_id)
-
-        if saved_only:
-            query += " AND is_saved = 1"
-
-        if search:
-            query += " AND (original_idea LIKE ? OR generated_prompt LIKE ? OR purpose LIKE ? OR context LIKE ?)"
-            term = f"%{search.strip()}%"
-            params.extend([term, term, term, term])
-
-        query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+        where, params = _build_filters(search, saved_only, device_id)
+        query = "SELECT * FROM prompts" + where + " ORDER BY created_at DESC LIMIT ? OFFSET ?"
         params.extend([limit, offset])
-
+        cursor = conn.cursor()
         cursor.execute(query, params)
-        rows = cursor.fetchall()
-        return [dict(row) for row in rows]
+        return [dict(row) for row in cursor.fetchall()]
     finally:
         conn.close()
 
+
 def count_prompts(search: Optional[str] = None, saved_only: bool = False, device_id: Optional[str] = None) -> int:
+    device_id = _require_device(device_id)
     conn = get_connection()
     try:
+        where, params = _build_filters(search, saved_only, device_id)
         cursor = conn.cursor()
-        query = "SELECT COUNT(*) FROM prompts WHERE 1=1"
-        params: list = []
-
-        if device_id:
-            query += " AND (device_id = ?)"
-            params.append(device_id)
-
-        if saved_only:
-            query += " AND is_saved = 1"
-
-        if search:
-            query += " AND (original_idea LIKE ? OR generated_prompt LIKE ? OR purpose LIKE ? OR context LIKE ?)"
-            term = f"%{search.strip()}%"
-            params.extend([term, term, term, term])
-
-        cursor.execute(query, params)
+        cursor.execute("SELECT COUNT(*) FROM prompts" + where, params)
         return cursor.fetchone()[0]
     finally:
         conn.close()
 
+
 def update_prompt_text(prompt_id: str, new_prompt_text: str, device_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    device_id = _require_device(device_id)
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     conn = get_connection()
     try:
         with conn:
             cursor = conn.cursor()
-            if device_id:
-                cursor.execute(
-                    "UPDATE prompts SET generated_prompt = ?, updated_at = ? WHERE id = ? AND device_id = ?",
-                    (new_prompt_text, now, prompt_id, device_id)
-                )
-            else:
-                cursor.execute(
-                    "UPDATE prompts SET generated_prompt = ?, updated_at = ? WHERE id = ?",
-                    (new_prompt_text, now, prompt_id)
-                )
+            cursor.execute(
+                "UPDATE prompts SET generated_prompt = ?, updated_at = ? WHERE id = ? AND device_id = ?",
+                (new_prompt_text, now, prompt_id, device_id)
+            )
             if cursor.rowcount == 0:
                 return None
         return get_prompt_by_id(prompt_id, device_id=device_id)
     finally:
         conn.close()
 
+
 def toggle_save_prompt(prompt_id: str, explicit_save: Optional[bool] = None, device_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    device_id = _require_device(device_id)
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        if device_id:
-            cursor.execute("SELECT is_saved FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
-        else:
-            cursor.execute("SELECT is_saved FROM prompts WHERE id = ?", (prompt_id,))
+        cursor.execute("SELECT is_saved FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
         row = cursor.fetchone()
         if not row:
             return None
-        
+
         current_state = bool(row["is_saved"])
         new_state = explicit_save if explicit_save is not None else not current_state
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         with conn:
-            if device_id:
-                conn.execute(
-                    "UPDATE prompts SET is_saved = ?, updated_at = ? WHERE id = ? AND device_id = ?",
-                    (1 if new_state else 0, now, prompt_id, device_id)
-                )
-            else:
-                conn.execute(
-                    "UPDATE prompts SET is_saved = ?, updated_at = ? WHERE id = ?",
-                    (1 if new_state else 0, now, prompt_id)
-                )
+            conn.execute(
+                "UPDATE prompts SET is_saved = ?, updated_at = ? WHERE id = ? AND device_id = ?",
+                (1 if new_state else 0, now, prompt_id, device_id)
+            )
         return get_prompt_by_id(prompt_id, device_id=device_id)
     finally:
         conn.close()
 
+
 def delete_prompt(prompt_id: str, device_id: Optional[str] = None) -> bool:
+    device_id = _require_device(device_id)
     conn = get_connection()
     try:
         with conn:
             cursor = conn.cursor()
-            if device_id:
-                cursor.execute("DELETE FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
-            else:
-                cursor.execute("DELETE FROM prompts WHERE id = ?", (prompt_id,))
+            cursor.execute("DELETE FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
             return cursor.rowcount > 0
     finally:
         conn.close()

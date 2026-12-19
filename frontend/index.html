@@ -3,15 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="apple-touch-icon" href="./favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="canonical" href="https://promptcraft-dusky.vercel.app/" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
     <meta name="theme-color" content="#FAF8F5" />
     <meta name="description" content="Turn rough ideas, casual notes, and mixed-language thoughts into clear, ready-to-use AI prompts for everyday work, study, writing, and projects." />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PromptCraft" />
+    <meta property="og:url" content="https://promptcraft-dusky.vercel.app/" />
+    <meta property="og:image" content="https://promptcraft-dusky.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PromptCraft: turn rough thoughts into clear prompts" />
     <meta property="og:title" content="PromptCraft — Turn rough thoughts into clear prompts" />
     <meta property="og:description" content="Transform casual thoughts in plain language or Thanglish into structured, effective AI prompts in seconds." />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://promptcraft-dusky.vercel.app/og-image.png" />
     <meta name="twitter:title" content="PromptCraft — Clear AI Prompt Writer" />
     <meta name="twitter:description" content="Turn rough ideas into clear, ready-to-use prompts for any AI tool." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -39,6 +47,13 @@
   </head>
   <body class="min-h-screen bg-craft-bg text-craft-mainText overflow-x-hidden antialiased selection:bg-craft-primary/25 selection:text-craft-highlight">
     <div id="root"></div>
+    <noscript>
+      <div style="max-width:40rem;margin:4rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.6">
+        <h1>PromptCraft</h1>
+        <p>Turn rough ideas, casual notes and mixed-language thoughts (English, Tamil, Thanglish) into clear, ready-to-use AI prompts.</p>
+        <p>PromptCraft needs JavaScript to run. Please enable JavaScript and reload this page.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

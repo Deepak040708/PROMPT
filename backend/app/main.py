@@ -23,13 +23,25 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS setup for seamless frontend connection
+# CORS: only the known frontends may call the API from a browser.
+# Override with a comma-separated CORS_ORIGINS environment variable.
+DEFAULT_CORS_ORIGINS = [
+    "https://promptcraft-dusky.vercel.app",
+    "https://deepak040708.github.io",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+_cors_env = os.getenv("CORS_ORIGINS", "").strip()
+cors_origins = [o.strip() for o in _cors_env.split(",") if o.strip()] or DEFAULT_CORS_ORIGINS
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_credentials=False,  # no cookies are used; identity is the X-Device-ID header
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Device-ID", "X-AI-Model", "X-Admin-Token"],
 )
 
 # Register routers

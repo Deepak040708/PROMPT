@@ -23,6 +23,28 @@ from ..services.rate_limit import prompt_rate_limiter, resolve_rate_limit_key
 
 router = APIRouter(prefix="/api/prompts", tags=["prompts"])
 
+MAX_DEVICE_ID_LENGTH = 100
+
+
+def require_device_id(*candidates: Optional[str]) -> str:
+    """Return the first non-empty device ID or reject the request.
+
+    All prompt data is scoped per device, so a request that does not identify
+    its device must never reach the database layer (it would otherwise see or
+    modify every user's data).
+    """
+    for candidate in candidates:
+        cleaned = (candidate or "").strip()
+        if cleaned:
+            if len(cleaned) > MAX_DEVICE_ID_LENGTH:
+                raise HTTPException(status_code=400, detail="Device ID is too long.")
+            return cleaned
+    raise HTTPException(
+        status_code=400,
+        detail="Missing device ID. Send it in the X-Device-ID header.",
+    )
+
+
 def format_row(row: dict) -> PromptResponse:
     return PromptResponse(
         id=row["id"],
@@ -35,7 +57,6 @@ def format_row(row: dict) -> PromptResponse:
         language_detected=row.get("language_detected"),
         clarification_question=row.get("clarification_question"),
         is_saved=bool(row.get("is_saved", 0)),
-        device_id=row.get("device_id"),
         created_at=row["created_at"],
         updated_at=row["updated_at"]
     )
@@ -51,7 +72,7 @@ async def generate(
     if not idea:
         raise HTTPException(status_code=400, detail="Idea cannot be empty.")
 
-    device_id = (x_device_id or req.device_id or "").strip() or None
+    device_id = require_device_id(x_device_id, req.device_id)
     prompt_rate_limiter.check(resolve_rate_limit_key(request, device_id))
 
     # Call AI service with optional generation controls
@@ -91,7 +112,7 @@ async def regenerate(
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
     x_ai_model: Optional[str] = Header(None, alias="X-AI-Model")
 ):
-    device_id = (x_device_id or req.device_id or "").strip() or None
+    device_id = require_device_id(x_device_id, req.device_id)
     original_idea = req.original_idea
     existing_row = None
     purpose = req.purpose
@@ -165,7 +186,7 @@ async def get_history(
     device_id: Optional[str] = Query(None),
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
 ):
-    active_device_id = (x_device_id or device_id or "").strip() or None
+    active_device_id = require_device_id(x_device_id, device_id)
     rows = list_prompts(search=search, saved_only=False, device_id=active_device_id, limit=limit, offset=offset)
     total = count_prompts(search=search, saved_only=False, device_id=active_device_id)
     return HistoryResponse(
@@ -181,7 +202,7 @@ async def get_saved(
     device_id: Optional[str] = Query(None),
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
 ):
-    active_device_id = (x_device_id or device_id or "").strip() or None
+    active_device_id = require_device_id(x_device_id, device_id)
     rows = list_prompts(search=search, saved_only=True, device_id=active_device_id, limit=limit, offset=offset)
     total = count_prompts(search=search, saved_only=True, device_id=active_device_id)
     return HistoryResponse(
@@ -195,7 +216,7 @@ async def get_prompt(
     device_id: Optional[str] = Query(None),
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
 ):
-    active_device_id = (x_device_id or device_id or "").strip() or None
+    active_device_id = require_device_id(x_device_id, device_id)
     row = get_prompt_by_id(prompt_id, device_id=active_device_id)
     if not row:
         raise HTTPException(status_code=404, detail="Prompt not found.")
@@ -211,8 +232,8 @@ async def update_prompt(
     new_text = req.generated_prompt.strip()
     if not new_text:
         raise HTTPException(status_code=400, detail="Prompt content cannot be empty.")
-    
-    active_device_id = (x_device_id or device_id or "").strip() or None
+
+    active_device_id = require_device_id(x_device_id, device_id)
     updated = update_prompt_text(prompt_id, new_text, device_id=active_device_id)
     if not updated:
         raise HTTPException(status_code=404, detail="Prompt not found.")
@@ -226,7 +247,7 @@ async def save_toggle(
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
 ):
     explicit_save = req.is_saved if req else None
-    active_device_id = (x_device_id or device_id or "").strip() or None
+    active_device_id = require_device_id(x_device_id, device_id)
     updated = toggle_save_prompt(prompt_id, explicit_save, device_id=active_device_id)
     if not updated:
         raise HTTPException(status_code=404, detail="Prompt not found.")
@@ -238,7 +259,7 @@ async def delete(
     device_id: Optional[str] = Query(None),
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
 ):
-    active_device_id = (x_device_id or device_id or "").strip() or None
+    active_device_id = require_device_id(x_device_id, device_id)
     success = delete_prompt(prompt_id, device_id=active_device_id)
     if not success:
         raise HTTPException(status_code=404, detail="Prompt not found.")

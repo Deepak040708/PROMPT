@@ -8,12 +8,18 @@ from backend.app.config import settings
 from backend.app.database import init_db, insert_prompt
 from backend.app.main import app
 
+TEST_DEVICE = "test-device-0001"
+DEVICE_HEADERS = {"X-Device-ID": TEST_DEVICE}
+
 @pytest.fixture(autouse=True)
 def setup_test_db(tmp_path):
+    from backend.app.services.rate_limit import prompt_rate_limiter
+
     # Use isolated temporary database for tests
     test_db = tmp_path / "test_prompts.db"
     settings.database_path = str(test_db)
     init_db()
+    prompt_rate_limiter.clear()
     yield
     if test_db.exists():
         test_db.unlink(missing_ok=True)
@@ -36,7 +42,7 @@ async def test_empty_input_validation():
 
 @pytest.mark.asyncio
 async def test_database_crud_and_persistence():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
         prompt_id = "test-uuid-1234"
         row = insert_prompt(
             prompt_id=prompt_id,
@@ -48,7 +54,8 @@ async def test_database_crud_and_persistence():
             constraints="No heavy dependencies",
             language_detected="English",
             clarification_question=None,
-            is_saved=False
+            is_saved=False,
+            device_id=TEST_DEVICE
         )
         assert row["id"] == prompt_id
         assert row["purpose"] == "Build SaaS"
@@ -99,7 +106,7 @@ async def test_database_crud_and_persistence():
 
 @pytest.mark.asyncio
 async def test_special_characters_and_long_prompts():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
         special_idea = "Idea with தமிழ், Thanglish, Chinese (中文), emojis 🌟🔥, quotes \"'` and SQL-like ' OR 1=1 --"
         prompt_id = "test-special-chars"
         row = insert_prompt(
@@ -107,7 +114,8 @@ async def test_special_characters_and_long_prompts():
             original_idea=special_idea,
             generated_prompt="A" * 5000, # Long prompt
             purpose="Special Char Verification",
-            is_saved=True
+            is_saved=True,
+            device_id=TEST_DEVICE
         )
         assert row["id"] == prompt_id
         res = await ac.get(f"/api/prompts/{prompt_id}")
@@ -123,7 +131,7 @@ async def test_missing_credentials_handling():
     settings.openai_api_key = ""
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-            res = await ac.post("/api/prompts/generate", json={"idea": "Testing missing key error"})
+            res = await ac.post("/api/prompts/generate", json={"idea": "Testing missing key error"}, headers=DEVICE_HEADERS)
             assert res.status_code == 400
             assert "AI API Key is missing" in res.json()["detail"]
     finally:
@@ -134,15 +142,18 @@ async def test_missing_credentials_handling():
 async def test_mocked_provider_failure():
     # Test graceful error propagation when no backup provider is active
     original_openai = settings.openai_api_key
+    original_key = settings.ai_api_key
     settings.openai_api_key = ""
+    settings.ai_api_key = "fake-gemini-key"  # deterministic: do not depend on a real key in the environment
     try:
         with patch("backend.app.services.ai_service.call_gemini_api", side_effect=Exception("Simulated provider network failure")):
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-                res = await ac.post("/api/prompts/generate", json={"idea": "Testing provider error"})
+                res = await ac.post("/api/prompts/generate", json={"idea": "Testing provider error"}, headers=DEVICE_HEADERS)
                 assert res.status_code == 502
                 assert "Simulated provider network failure" in res.json()["detail"]
     finally:
         settings.openai_api_key = original_openai
+        settings.ai_api_key = original_key
 
 @pytest.mark.asyncio
 async def test_settings_endpoints():
@@ -198,7 +209,7 @@ async def test_ai_generation_with_optional_controls_live():
             "output_format": "Markdown specifications with feature list",
             "constraints": "Do not include paid microtransactions"
         }
-        res = await ac.post("/api/prompts/generate", json=payload)
+        res = await ac.post("/api/prompts/generate", json=payload, headers=DEVICE_HEADERS)
         assert res.status_code == 201
         data = res.json()
         assert "generated_prompt" in data
@@ -283,9 +294,16 @@ def test_model_allowlist_and_null_clarification_cleanup():
 
 @pytest.mark.asyncio
 async def test_strict_device_isolation_blocks_null_scope():
-    from backend.app.database import insert_prompt, delete_prompt
+    from backend.app.database import get_connection
 
-    insert_prompt("prompt-null-scope", "Null idea", "Null generated", is_saved=False, device_id=None)
+    # Legacy rows created before device scoping have device_id NULL.
+    conn = get_connection()
+    with conn:
+        conn.execute(
+            "INSERT INTO prompts (id, original_idea, generated_prompt, is_saved, device_id, created_at, updated_at)"
+            " VALUES ('prompt-null-scope', 'Null idea', 'Null generated', 0, NULL, 'now', 'now')"
+        )
+    conn.close()
     transport = ASGITransport(app=app)
     try:
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -300,7 +318,10 @@ async def test_strict_device_isolation_blocks_null_scope():
             r_del = await ac.delete("/api/prompts/prompt-null-scope", headers={"X-Device-ID": "device-strict-check"})
             assert r_del.status_code == 404
     finally:
-        delete_prompt("prompt-null-scope")
+        conn = get_connection()
+        with conn:
+            conn.execute("DELETE FROM prompts WHERE id = 'prompt-null-scope'")
+        conn.close()
 
 
 def test_domain_adaptive_instruction_and_context_refinement():
@@ -360,7 +381,7 @@ async def test_openai_support_and_gemini_failover():
         with patch("backend.app.services.ai_service.call_gemini_api", side_effect=HTTPException(status_code=503, detail="Overloaded")), \
              patch("backend.app.services.ai_service.call_openai_api", return_value=mock_openai_json) as mock_openai:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-                res = await ac.post("/api/prompts/generate", json={"idea": "Write a thank you note"})
+                res = await ac.post("/api/prompts/generate", json={"idea": "Write a thank you note"}, headers=DEVICE_HEADERS)
                 assert res.status_code == 200 or res.status_code == 201
                 assert res.json()["generated_prompt"] == "OpenAI fallback prompt"
                 assert mock_openai.called
@@ -375,5 +396,173 @@ async def test_openai_support_and_gemini_failover():
         settings.openai_api_key = original_openai
 
 
+@pytest.mark.asyncio
+async def test_requests_without_device_id_are_rejected():
+    """Regression: unscoped requests used to return every user's data."""
+    insert_prompt("prompt-private", "Someone's private idea", "Private prompt", is_saved=True, device_id="owner-device")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        for method, url, kwargs in [
+            ("get", "/api/prompts/history", {}),
+            ("get", "/api/prompts/saved", {}),
+            ("get", "/api/prompts/prompt-private", {}),
+            ("put", "/api/prompts/prompt-private", {"json": {"generated_prompt": "hijacked"}}),
+            ("patch", "/api/prompts/prompt-private/save", {"json": {"is_saved": False}}),
+            ("delete", "/api/prompts/prompt-private", {}),
+            ("post", "/api/prompts/generate", {"json": {"idea": "hello"}}),
+            ("post", "/api/prompts/regenerate", {"json": {"id": "prompt-private"}}),
+        ]:
+            res = await getattr(ac, method)(url, **kwargs)
+            assert res.status_code == 400, f"{method.upper()} {url} -> {res.status_code}"
+            assert "device id" in res.json()["detail"].lower()
+
+        # The owner's data is untouched
+        res_owner = await ac.get("/api/prompts/prompt-private", headers={"X-Device-ID": "owner-device"})
+        assert res_owner.status_code == 200
+        assert res_owner.json()["generated_prompt"] == "Private prompt"
+        assert res_owner.json()["is_saved"] is True
 
 
+@pytest.mark.asyncio
+async def test_responses_do_not_expose_device_id():
+    insert_prompt("prompt-no-leak", "idea", "prompt", device_id=TEST_DEVICE)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
+        single = await ac.get("/api/prompts/prompt-no-leak")
+        assert "device_id" not in single.json()
+        history = await ac.get("/api/prompts/history")
+        assert all("device_id" not in p for p in history.json()["prompts"])
+
+
+def test_database_layer_refuses_unscoped_queries():
+    from backend.app.database import list_prompts, count_prompts, get_prompt_by_id, delete_prompt
+
+    for call in (
+        lambda: list_prompts(),
+        lambda: count_prompts(),
+        lambda: get_prompt_by_id("x"),
+        lambda: delete_prompt("x"),
+        lambda: insert_prompt("x", "idea", "prompt"),
+    ):
+        with pytest.raises(ValueError):
+            call()
+
+
+@pytest.mark.asyncio
+async def test_search_treats_wildcards_literally():
+    insert_prompt("p-percent", "Discount of 50% today", "prompt A", device_id=TEST_DEVICE)
+    insert_prompt("p-plain", "Nothing special here", "prompt B", device_id=TEST_DEVICE)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
+        res = await ac.get("/api/prompts/history", params={"search": "%"})
+        ids = [p["id"] for p in res.json()["prompts"]]
+        assert ids == ["p-percent"]
+
+
+def test_rate_limit_key_ignores_client_supplied_device_id():
+    from backend.app.services.rate_limit import resolve_rate_limit_key
+
+    class FakeRequest:
+        headers = {"x-forwarded-for": "203.0.113.7, 10.0.0.1"}
+        client = None
+
+    key_a = resolve_rate_limit_key(FakeRequest(), "device-a")
+    key_b = resolve_rate_limit_key(FakeRequest(), "device-b")
+    assert key_a == key_b == "ip:203.0.113.7"
+
+
+@pytest.mark.asyncio
+async def test_empty_ai_output_is_not_saved():
+    original_openai = settings.openai_api_key
+    original_key = settings.ai_api_key
+    settings.openai_api_key = ""
+    settings.ai_api_key = "fake-gemini-key"
+    try:
+        empty_json = '{"generated_prompt": "   ", "language_detected": "English"}'
+        with patch("backend.app.services.ai_service.call_gemini_api", return_value=empty_json):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=DEVICE_HEADERS) as ac:
+                res = await ac.post("/api/prompts/generate", json={"idea": "Write something"})
+                assert res.status_code == 502
+                history = await ac.get("/api/prompts/history")
+                assert history.json()["total"] == 0
+    finally:
+        settings.openai_api_key = original_openai
+        settings.ai_api_key = original_key
+
+
+@pytest.mark.asyncio
+async def test_gemini_empty_candidate_fails_over_and_key_is_sent_as_header():
+    import httpx
+    from backend.app.services import ai_service
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, status_code, body):
+            self.status_code = status_code
+            self._body = body
+            self.headers = {"content-type": "application/json"}
+            self.text = str(body)
+
+        def json(self):
+            return self._body
+
+    responses = [
+        FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": ""}]}}]}),
+        FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "Real prompt"}]}}]}),
+    ]
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            calls.append((url, headers))
+            return responses[len(calls) - 1]
+
+    original_key = settings.ai_api_key
+    settings.ai_api_key = "secret-test-key"
+    try:
+        with patch.object(httpx, "AsyncClient", FakeClient):
+            text = await ai_service.call_gemini_api({}, ["model-a", "model-b"])
+    finally:
+        settings.ai_api_key = original_key
+
+    assert text == "Real prompt"
+    assert len(calls) == 2  # empty candidate triggered failover to the next model
+    for url, headers in calls:
+        assert "secret-test-key" not in url and "key=" not in url
+        assert headers["x-goog-api-key"] == "secret-test-key"
+
+
+@pytest.mark.asyncio
+async def test_gemini_time_budget_stops_failover(monkeypatch):
+    from fastapi import HTTPException
+    from backend.app.services import ai_service
+
+    monkeypatch.setattr(ai_service, "GEMINI_TIME_BUDGET_SECONDS", 0.0)
+    with pytest.raises(HTTPException) as exc_info:
+        await ai_service.call_gemini_api({}, ["model-a", "model-b"])
+    assert exc_info.value.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_connection_test_endpoint_locked_down_in_production(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("ADMIN_TOKEN", "top-secret-token")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        assert (await ac.post("/api/settings/test")).status_code == 403
+        assert (await ac.post("/api/settings/test", headers={"X-Admin-Token": "wrong"})).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_cors_only_allows_known_origins():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        allowed = await ac.get("/api/health", headers={"Origin": "https://promptcraft-dusky.vercel.app"})
+        assert allowed.headers.get("access-control-allow-origin") == "https://promptcraft-dusky.vercel.app"
+        blocked = await ac.get("/api/health", headers={"Origin": "https://evil.example"})
+        assert "access-control-allow-origin" not in blocked.headers
+        assert "access-control-allow-credentials" not in allowed.headers

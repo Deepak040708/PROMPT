@@ -25,7 +25,8 @@ PromptCraft is an intelligent, full-stack web application that transforms rough 
 
 ### 3. Privacy, Security & Per-Device Isolation
 - **Masked API Keys:** Gemini API credentials remain strictly server-side; `/api/settings` never exposes key prefixes or suffixes.
-- **Anonymous Per-Device History:** Each browser/device generates a local anonymous `X-Device-ID` (with in-memory fallback for private browsing / sandboxed WebViews), scoping history, edits, bookmarks, and deletions strictly to that device.
+- **Anonymous Per-Device History:** Each browser/device generates a local anonymous `X-Device-ID` (with in-memory fallback for private browsing / sandboxed WebViews), scoping history, edits, bookmarks, and deletions strictly to that device. Every prompt route **requires** this ID (requests without it get `400`), and the database layer refuses unscoped queries.
+- **Locked-down API:** CORS only allows the known frontends (override with `CORS_ORIGINS`), the Gemini key is sent in a header rather than the URL, rate limiting is keyed by client IP, and `/api/settings` mutations plus `/api/settings/test` require `ADMIN_TOKEN` on Vercel.
 
 ### 4. Cross-Device Responsive Ergonomics
 - Mobile bottom navigation bar (`< 640px`) with `env(safe-area-inset-bottom)` notch padding.
@@ -40,7 +41,7 @@ PromptCraft is an intelligent, full-stack web application that transforms rough 
 |---|---|
 | **Frontend** | React 19, Vite 8, Tailwind CSS 3, Lucide React, Oxlint |
 | **Backend** | Python 3.12+, FastAPI, Uvicorn, Pydantic v2, HTTPX |
-| **Database** | SQLite3 (`prompts.db` locally / `/tmp/prompts.db` on Vercel) with backward-compatible schema migrations |
+| **Database** | SQLite3 (`prompts.db` locally / `/tmp/prompts.db` on Vercel) with backward-compatible schema migrations. **Note:** `/tmp` on Vercel is ephemeral and not shared between serverless instances, so server-side history there is best-effort. Use a hosted database (Neon, Turso, Supabase) for durable history. |
 | **AI Integration** | Google Gemini Engine (`gemini-3.5-flash-lite` default with 7-model high-availability failover cascade) |
 | **Testing & Lint** | Pytest, Pytest-Asyncio, HTTPX ASGI Client, Oxlint |
 
@@ -114,6 +115,8 @@ PORT=8000
 HOST=127.0.0.1
 DATABASE_PATH=prompts.db
 ```
+
+Optional production settings (see `.env.example`): `CORS_ORIGINS`, `ADMIN_TOKEN`, `GEMINI_TIME_BUDGET_SECONDS`, `OPENAI_API_KEY`.
 
 ### 2. Launch Backend & Frontend
 

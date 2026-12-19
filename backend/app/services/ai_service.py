@@ -1,6 +1,8 @@
 import json
 import logging
 import asyncio
+import os
+import time
 from typing import Dict, Any, Optional, List
 import httpx
 from fastapi import HTTPException
@@ -107,6 +109,11 @@ def build_prompt_payload(
 
     return "\n\n".join(parts)
 
+# Upper bound (seconds) for the whole Gemini failover cascade. Keeps total
+# latency predictable and below the serverless function limit (see vercel.json).
+GEMINI_TIME_BUDGET_SECONDS = float(os.getenv("GEMINI_TIME_BUDGET_SECONDS", "24"))
+
+
 async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
     # Build unique deduplicated list of candidate models preserving order
     unique_models: List[str] = []
@@ -116,6 +123,7 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
             unique_models.append(m)
 
     last_error = ""
+    deadline = time.monotonic() + GEMINI_TIME_BUDGET_SECONDS
     # Pass 1 tries full candidate cascade; Pass 2 retries top 3 fastest models on transient spikes
     passes = [
         (unique_models, 7.0),
@@ -123,21 +131,40 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
     ]
     for pass_num, (models_for_pass, req_timeout) in enumerate(passes):
         for model in models_for_pass:
-            url = f"{settings.ai_base_url}/models/{model}:generateContent?key={settings.ai_api_key}"
+            remaining = deadline - time.monotonic()
+            if remaining < 1.0:
+                logger.warning("Gemini time budget exhausted; stopping failover. Last error: %s", last_error[:100])
+                raise HTTPException(
+                    status_code=503,
+                    detail="AI service is momentarily experiencing high demand across providers. Please retry in a moment."
+                )
+            effective_timeout = min(req_timeout, remaining)
+
+            # Key goes in a header, not the URL, so it never ends up in request logs.
+            url = f"{settings.ai_base_url}/models/{model}:generateContent"
             try:
-                async with httpx.AsyncClient(timeout=req_timeout) as client:
+                async with httpx.AsyncClient(timeout=effective_timeout) as client:
                     response = await client.post(
                         url,
                         json=payload,
-                        headers={"Content-Type": "application/json"}
+                        headers={
+                            "Content-Type": "application/json",
+                            "x-goog-api-key": settings.ai_api_key,
+                        }
                     )
 
                 if response.status_code == 200:
                     data = response.json()
                     candidates = data.get("candidates", [])
                     if candidates:
-                        part = candidates[0].get("content", {}).get("parts", [{}])[0]
-                        return part.get("text", "")
+                        parts = candidates[0].get("content", {}).get("parts", []) or [{}]
+                        text = (parts[0].get("text") or "").strip()
+                        if text:
+                            return text
+                    # 200 but no usable text (e.g. safety block or empty candidate): try next model
+                    last_error = f"Model {model} returned an empty response."
+                    logger.warning(f"[Pass {pass_num+1}] {last_error} Failing over...")
+                    continue
 
                 # If 503 (demand spike), 429 (rate limit), or other non-200 status
                 error_data = response.json() if "application/json" in response.headers.get("content-type", "") else {}
@@ -310,7 +337,7 @@ async def _execute_ai_generation(
 
     if prefer_openai or not settings.has_gemini_key:
         raw_text = await call_openai_api(system_prompt, user_text, temperature=temperature, model_name=cleaned_preferred)
-        return _parse_ai_response(raw_text)
+        return _finalize_result(raw_text)
 
     models = _resolve_candidate_models(cleaned_preferred)
     payload = _build_gemini_payload(system_prompt, user_text, temperature)
@@ -340,7 +367,19 @@ async def _execute_ai_generation(
             logger.exception("Unexpected error during %s", action_label)
             raise HTTPException(status_code=502, detail=f"{action_label} error: {str(e)}")
 
-    return _parse_ai_response(raw_text)
+    return _finalize_result(raw_text)
+
+
+def _finalize_result(raw_text: str) -> Dict[str, Any]:
+    """Parse the provider output and refuse to return an empty prompt."""
+    result = _parse_ai_response(raw_text)
+    if not result["generated_prompt"]:
+        # Never persist or show an empty prompt.
+        raise HTTPException(
+            status_code=502,
+            detail="The AI returned an empty prompt. Please try again."
+        )
+    return result
 
 
 async def generate_prompt(
