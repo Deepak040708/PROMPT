@@ -42,7 +42,8 @@ def format_row(row: dict) -> PromptResponse:
 @router.post("/generate", response_model=PromptResponse, status_code=status.HTTP_201_CREATED)
 async def generate(
     req: PromptGenerateRequest,
-    x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
+    x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model")
 ):
     idea = req.idea.strip()
     if not idea:
@@ -54,7 +55,8 @@ async def generate(
         purpose=req.purpose,
         context=req.context,
         output_format=req.output_format,
-        constraints=req.constraints
+        constraints=req.constraints,
+        preferred_model=x_ai_model
     )
 
     # Persist in SQLite
@@ -81,7 +83,8 @@ async def generate(
 @router.post("/regenerate", response_model=PromptResponse)
 async def regenerate(
     req: PromptRegenerateRequest,
-    x_device_id: Optional[str] = Header(None, alias="X-Device-ID")
+    x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model")
 ):
     device_id = (x_device_id or req.device_id or "").strip() or None
     original_idea = req.original_idea
@@ -115,7 +118,8 @@ async def regenerate(
         purpose=purpose,
         context=context,
         output_format=output_format,
-        constraints=constraints
+        constraints=constraints,
+        preferred_model=x_ai_model
     )
 
     # If an existing prompt ID was provided, we update it and preserve saved status

@@ -159,6 +159,17 @@ async def call_gemini_api(payload: dict, candidate_models: List[str]) -> str:
         detail="AI service is momentarily experiencing high demand across providers. Please retry in a moment."
     )
 
+ALLOWED_CLIENT_MODELS = set(FALLBACK_MODELS) | {m["id"] for m in RECOMMENDED_MODELS}
+
+
+def _resolve_candidate_models(preferred_model: Optional[str] = None) -> List[str]:
+    """Order candidate models safely, allowing only known preset models from client headers."""
+    primary = settings.ai_model
+    if preferred_model and preferred_model.strip() in ALLOWED_CLIENT_MODELS:
+        primary = preferred_model.strip()
+    return [primary] + [m for m in FALLBACK_MODELS if m != primary]
+
+
 def _parse_ai_response(raw_text: str) -> Dict[str, Any]:
     """Parse structured JSON output and normalize empty/null clarification strings."""
     try:
@@ -188,7 +199,8 @@ async def generate_prompt(
     purpose: Optional[str] = None,
     context: Optional[str] = None,
     output_format: Optional[str] = None,
-    constraints: Optional[str] = None
+    constraints: Optional[str] = None,
+    preferred_model: Optional[str] = None
 ) -> Dict[str, Any]:
     if not settings.ai_api_key:
         raise HTTPException(
@@ -196,7 +208,7 @@ async def generate_prompt(
             detail="AI API Key is missing. Please configure your API key in backend/.env or through the Settings page."
         )
 
-    models = [settings.ai_model] + [m for m in FALLBACK_MODELS if m != settings.ai_model]
+    models = _resolve_candidate_models(preferred_model)
     user_prompt_text = build_prompt_payload(idea, purpose, context, output_format, constraints)
 
     payload = {
@@ -254,7 +266,8 @@ async def regenerate_prompt(
     purpose: Optional[str] = None,
     context: Optional[str] = None,
     output_format: Optional[str] = None,
-    constraints: Optional[str] = None
+    constraints: Optional[str] = None,
+    preferred_model: Optional[str] = None
 ) -> Dict[str, Any]:
     if not settings.ai_api_key:
         raise HTTPException(
@@ -262,7 +275,7 @@ async def regenerate_prompt(
             detail="AI API Key is missing. Please configure your API key in backend/.env or through the Settings page."
         )
 
-    models = [settings.ai_model] + [m for m in FALLBACK_MODELS if m != settings.ai_model]
+    models = _resolve_candidate_models(preferred_model)
     user_prompt_text = build_prompt_payload(idea, purpose, context, output_format, constraints, is_regenerate=True, instruction=instruction)
 
     payload = {

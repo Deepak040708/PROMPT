@@ -15,14 +15,29 @@ export default function App() {
   const [theme, setTheme] = useState(() => {
     if (typeof window === 'undefined') return 'light';
     try {
-      return localStorage.getItem('promptcraft_theme') === 'dark' ? 'dark' : 'light';
+      const saved = localStorage.getItem('promptcraft_theme');
+      return saved === 'dark' || saved === 'auto' ? saved : 'light';
     } catch {
       return 'light';
     }
   });
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
 
   useEffect(() => {
-    const isDark = theme === 'dark';
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const resolvedTheme = theme === 'auto' ? (systemPrefersDark ? 'dark' : 'light') : theme;
+
+  useEffect(() => {
+    const isDark = resolvedTheme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
@@ -33,11 +48,14 @@ export default function App() {
     } catch {
       // Ignore storage errors in restricted environments
     }
-  }, [theme]);
+  }, [theme, resolvedTheme]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+    setTheme((prev) => {
+      const currentIsDark = prev === 'auto' ? systemPrefersDark : prev === 'dark';
+      return currentIsDark ? 'light' : 'dark';
+    });
+  }, [systemPrefersDark]);
 
   // Toast notification helper
   const addToast = useCallback((message, type = 'info') => {
@@ -98,7 +116,7 @@ export default function App() {
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
         savedCount={savedCount}
-        theme={theme}
+        theme={resolvedTheme}
         toggleTheme={toggleTheme}
       />
 

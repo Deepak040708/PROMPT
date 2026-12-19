@@ -251,3 +251,25 @@ async def test_device_isolation():
         del_success = await ac.delete("/api/prompts/prompt-dev-b", headers={"X-Device-ID": device_b})
         assert del_success.status_code == 200
 
+def test_model_allowlist_and_null_clarification_cleanup():
+    from backend.app.services.ai_service import _resolve_candidate_models, _parse_ai_response
+
+    # Allowed preset promoted to primary
+    ordered = _resolve_candidate_models("gemini-3-flash-preview")
+    assert ordered[0] == "gemini-3-flash-preview"
+    assert len(ordered) == len(set(ordered))
+
+    # Unknown/malicious model string safely ignored
+    fallback_ordered = _resolve_candidate_models("../../evil-endpoint")
+    assert "../../evil-endpoint" not in fallback_ordered
+    assert fallback_ordered[0] == settings.ai_model
+
+    # String "null" / "None" / "" normalized to None
+    parsed_null = _parse_ai_response('{"generated_prompt": "Test", "language_detected": "English", "clarification_question": "null"}')
+    assert parsed_null["clarification_question"] is None
+    parsed_none = _parse_ai_response('{"generated_prompt": "Test", "language_detected": "English", "clarification_question": " None "}')
+    assert parsed_none["clarification_question"] is None
+    parsed_valid = _parse_ai_response('{"generated_prompt": "Test", "language_detected": "English", "clarification_question": "Who is the audience?"}')
+    assert parsed_valid["clarification_question"] == "Who is the audience?"
+
+

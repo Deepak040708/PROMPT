@@ -12,8 +12,9 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('promptcraft_theme');
-          var isDark = saved === 'dark';
+          var saved = localStorage.getItem('promptcraft_theme') || 'light';
+          var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = saved === 'dark' || (saved === 'auto' && systemDark);
           if (isDark) {
             document.documentElement.classList.add('dark');
             var meta = document.querySelector('meta[name="theme-color"]');

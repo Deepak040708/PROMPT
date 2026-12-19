@@ -29,12 +29,36 @@ export function getDeviceId() {
   }
 }
 
+export function getPreferredWritingStyle() {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem('promptcraft_writing_style') || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setPreferredWritingStyle(modelId) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (modelId) {
+      localStorage.setItem('promptcraft_writing_style', modelId);
+    } else {
+      localStorage.removeItem('promptcraft_writing_style');
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
   const deviceId = getDeviceId();
+  const preferredModel = getPreferredWritingStyle();
   const headers = {
     'Content-Type': 'application/json',
     'X-Device-ID': deviceId,
+    ...(preferredModel ? { 'X-AI-Model': preferredModel } : {}),
     ...(options.headers || {})
   };
 

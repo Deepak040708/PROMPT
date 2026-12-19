@@ -14,11 +14,19 @@ import {
   Mic,
   MicOff,
   SlidersHorizontal,
-  Send
+  Send,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ExternalLink,
+  Share2,
+  Plus
 } from 'lucide-react';
 import { api } from '../api/client';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { downloadPromptAsMarkdown } from '../utils/exportPrompt';
+
+const DRAFT_STORAGE_KEY = 'promptcraft_draft_idea';
 
 const REFINE_PRESETS = [
   {
@@ -63,15 +71,61 @@ const STARTER_EXAMPLES = [
   }
 ];
 
+const AI_TARGETS = [
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    buildUrl: (text) => `https://chatgpt.com/?q=${encodeURIComponent(text)}`,
+    fallbackUrl: 'https://chatgpt.com/',
+    supportsQuery: true
+  },
+  {
+    id: 'claude',
+    name: 'Claude',
+    buildUrl: (text) => `https://claude.ai/new?q=${encodeURIComponent(text)}`,
+    fallbackUrl: 'https://claude.ai/new',
+    supportsQuery: true
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini',
+    buildUrl: () => 'https://gemini.google.com/app',
+    fallbackUrl: 'https://gemini.google.com/app',
+    supportsQuery: false
+  }
+];
+
+function readSavedDraft() {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem(DRAFT_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveDraftToStorage(value) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value) {
+      localStorage.setItem(DRAFT_STORAGE_KEY, value);
+    } else {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export default function HomePage({
   currentPrompt,
   setCurrentPrompt,
   onPromptUpdated,
   addToast
 }) {
-  const [idea, setIdea] = useState(currentPrompt?.original_idea || '');
+  const [idea, setIdea] = useState(() => currentPrompt?.original_idea || readSavedDraft());
 
-  // In-flight state management
+  // In-flight & UI states
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState(null);
   const [isRegenerating, setIsRegenerating] = useState(false);
@@ -83,15 +137,26 @@ export default function HomePage({
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isTogglingSave, setIsTogglingSave] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [openMenuVisible, setOpenMenuVisible] = useState(false);
+
+  // Non-destructive version history for iterations on the active prompt
+  const [versionStack, setVersionStack] = useState({
+    promptId: currentPrompt?.id || null,
+    items: currentPrompt ? [currentPrompt] : [],
+    index: 0
+  });
 
   // Optional Voice Input (Web Speech API)
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
   const resultRef = useRef(null);
+  const openMenuRef = useRef(null);
 
   const supportsSpeech =
     typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  const supportsShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   useEffect(() => {
     return () => {
@@ -104,6 +169,38 @@ export default function HomePage({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!openMenuVisible) return;
+    const handleOutside = (e) => {
+      if (openMenuRef.current && !openMenuRef.current.contains(e.target)) {
+        setOpenMenuVisible(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpenMenuVisible(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [openMenuVisible]);
+
+  const updateIdea = (nextValue) => {
+    setIdea(nextValue);
+    saveDraftToStorage(nextValue);
+  };
+
+  const handleStartNew = () => {
+    updateIdea('');
+    setCurrentPrompt(null);
+    setGenerationError(null);
+    setShowRefinePanel(false);
+    setIsEditing(false);
+    setVersionStack({ promptId: null, items: [], index: 0 });
+  };
 
   const charCount = idea.length;
   const wordCount = idea.trim() ? idea.trim().split(/\s+/).length : 0;
@@ -130,7 +227,11 @@ export default function HomePage({
         .join(' ')
         .trim();
       if (transcript) {
-        setIdea((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+        setIdea((prev) => {
+          const next = prev.trim() ? `${prev.trim()} ${transcript}` : transcript;
+          saveDraftToStorage(next);
+          return next;
+        });
       }
     };
     recognition.onerror = () => {
@@ -161,6 +262,8 @@ export default function HomePage({
       setEditText(result.generated_prompt);
       setIsEditing(false);
       setShowRefinePanel(false);
+      setVersionStack({ promptId: result.id, items: [result], index: 0 });
+      saveDraftToStorage('');
       setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 120);
@@ -182,6 +285,18 @@ export default function HomePage({
         currentPrompt.original_idea,
         instruction
       );
+      setVersionStack((prev) => {
+        const baseItems =
+          prev.promptId === currentPrompt.id && prev.items.length > 0
+            ? prev.items.slice(0, prev.index + 1)
+            : [currentPrompt];
+        const nextItems = [...baseItems, result];
+        return {
+          promptId: result.id,
+          items: nextItems,
+          index: nextItems.length - 1
+        };
+      });
       setCurrentPrompt(result);
       setEditText(result.generated_prompt);
       setIsEditing(false);
@@ -195,6 +310,23 @@ export default function HomePage({
       setIsRegenerating(false);
       setActiveRefineLabel(null);
     }
+  };
+
+  const handleSwitchVersion = (delta) => {
+    if (versionStack.promptId !== currentPrompt?.id) return;
+    const nextIdx = versionStack.index + delta;
+    if (nextIdx < 0 || nextIdx >= versionStack.items.length) return;
+    const target = versionStack.items[nextIdx];
+    setVersionStack((prev) => ({ ...prev, index: nextIdx }));
+    setCurrentPrompt(target);
+    setEditText(target.generated_prompt);
+    setIsEditing(false);
+    // Keep database aligned silently with the selected version
+    api.updatePrompt(target.id, target.generated_prompt)
+      .then((updated) => {
+        if (onPromptUpdated) onPromptUpdated(updated);
+      })
+      .catch(() => {});
   };
 
   const handleCustomRefineSubmit = (e) => {
@@ -214,6 +346,37 @@ export default function HomePage({
       setTimeout(() => setCopied(false), 2000);
     } else {
       addToast('Could not copy automatically — please select and copy the text.', 'error');
+    }
+  };
+
+  const handleOpenInAI = async (target) => {
+    if (!currentPrompt) return;
+    setOpenMenuVisible(false);
+    const textToSend = isEditing ? editText : currentPrompt.generated_prompt;
+    await copyTextToClipboard(textToSend);
+
+    const candidateUrl = target.buildUrl(textToSend);
+    const useDirectQuery = target.supportsQuery && candidateUrl.length <= 3500;
+    const finalUrl = useDirectQuery ? candidateUrl : target.fallbackUrl;
+
+    window.open(finalUrl, '_blank', 'noopener,noreferrer');
+    if (!useDirectQuery) {
+      addToast(`Copied! Paste into ${target.name}.`, 'success');
+    }
+  };
+
+  const handleShare = async () => {
+    if (!currentPrompt || !supportsShare) return;
+    const textToShare = isEditing ? editText : currentPrompt.generated_prompt;
+    try {
+      await navigator.share({
+        title: 'PromptCraft Prompt',
+        text: textToShare
+      });
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        addToast('Could not open share sheet.', 'error');
+      }
     }
   };
 
@@ -276,6 +439,8 @@ export default function HomePage({
       : null;
 
   const showStarterExamples = !idea.trim() && !currentPrompt && !isGenerating;
+  const hasVersions =
+    versionStack.promptId === currentPrompt?.id && versionStack.items.length > 1;
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
@@ -293,7 +458,7 @@ export default function HomePage({
           <div className="relative">
             <textarea
               value={idea}
-              onChange={(e) => setIdea(e.target.value)}
+              onChange={(e) => updateIdea(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={4}
               placeholder="Write whatever is on your mind — an idea, task, email, or question..."
@@ -302,7 +467,7 @@ export default function HomePage({
             {idea && (
               <button
                 type="button"
-                onClick={() => setIdea('')}
+                onClick={() => updateIdea('')}
                 className="absolute top-3 right-3 p-1.5 text-craft-mutedText hover:text-craft-mainText bg-craft-surfaceHover rounded-lg transition-colors cursor-pointer"
                 title="Clear text"
                 aria-label="Clear text"
@@ -320,7 +485,7 @@ export default function HomePage({
                 <button
                   key={sample.label}
                   type="button"
-                  onClick={() => setIdea(sample.idea)}
+                  onClick={() => updateIdea(sample.idea)}
                   className="px-2.5 py-1.5 bg-craft-input hover:bg-craft-surfaceHover active:scale-95 border border-craft-inputBorder rounded-lg text-craft-mutedText hover:text-craft-mainText transition-all text-[11px] sm:text-xs min-h-[32px] flex items-center cursor-pointer"
                 >
                   {sample.label}
@@ -329,9 +494,9 @@ export default function HomePage({
             </div>
           )}
 
-          {/* Toolbar: Quiet Word Count (when typing) & Primary Actions */}
+          {/* Toolbar: Quiet Word Count & Primary Actions */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2.5 border-t border-craft-inputBorder/70">
-            <div className="flex items-center gap-2 text-xs text-craft-mutedText min-h-[20px]">
+            <div className="flex items-center gap-3 text-xs text-craft-mutedText min-h-[20px]">
               {wordCount > 0 && (
                 <span>
                   {wordCount} {wordCount === 1 ? 'word' : 'words'}
@@ -342,6 +507,17 @@ export default function HomePage({
                   <span>•</span>
                   <span className="text-craft-accent">{charCount.toLocaleString()} characters</span>
                 </>
+              )}
+              {currentPrompt && (
+                <button
+                  type="button"
+                  onClick={handleStartNew}
+                  className="inline-flex items-center gap-1 text-craft-primary hover:text-craft-primaryHover font-medium cursor-pointer"
+                  title="Clear draft and result to start a new prompt"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New</span>
+                </button>
               )}
             </div>
 
@@ -422,11 +598,43 @@ export default function HomePage({
       {/* Focused Result Card */}
       {!isGenerating && currentPrompt && (
         <div ref={resultRef} className="space-y-3 animate-fade-in">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <h2 className="font-serif text-xl sm:text-2xl text-craft-mainText flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-craft-success"></span>
-              <span>Your Prompt</span>
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-3">
+              <h2 className="font-serif text-xl sm:text-2xl text-craft-mainText flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-craft-success"></span>
+                <span>Your Prompt</span>
+              </h2>
+
+              {/* Non-destructive Version Stepper (appears only after Try Another / Refine) */}
+              {hasVersions && (
+                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-craft-surface border border-craft-cardBorder text-xs text-craft-mutedText">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchVersion(-1)}
+                    disabled={versionStack.index === 0}
+                    className="p-0.5 hover:text-craft-mainText disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                    title="Previous version"
+                    aria-label="Previous version"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-1 font-medium text-craft-mainText">
+                    v{versionStack.index + 1}/{versionStack.items.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchVersion(1)}
+                    disabled={versionStack.index === versionStack.items.length - 1}
+                    className="p-0.5 hover:text-craft-mainText disabled:opacity-30 cursor-pointer disabled:cursor-default"
+                    title="Next version"
+                    aria-label="Next version"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
             <span className="text-xs text-craft-mutedText">
               {currentPrompt.language_detected ? `${currentPrompt.language_detected} • ` : ''}
               {promptWordCount} words
@@ -461,12 +669,46 @@ export default function HomePage({
                   <span>{copied ? 'Copied!' : 'Copy'}</span>
                 </button>
 
+                {/* Open in AI Launcher */}
+                <div className="relative" ref={openMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenuVisible(!openMenuVisible)}
+                    className={`px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 min-h-[38px] active:scale-95 cursor-pointer border ${
+                      openMenuVisible
+                        ? 'bg-craft-surfaceHover border-craft-primary text-craft-mainText'
+                        : 'bg-craft-input hover:bg-craft-surfaceHover text-craft-mainText border-craft-cardBorder'
+                    }`}
+                    title="Copy & open directly in an AI app"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-craft-primary" />
+                    <span>Open in</span>
+                    <ChevronDown className="w-3.5 h-3.5 text-craft-mutedText" />
+                  </button>
+
+                  {openMenuVisible && (
+                    <div className="absolute left-0 mt-1.5 w-44 bg-craft-surface border border-craft-cardBorder rounded-xl shadow-lg py-1.5 z-30 animate-fade-in">
+                      {AI_TARGETS.map((target) => (
+                        <button
+                          key={target.id}
+                          type="button"
+                          onClick={() => handleOpenInAI(target)}
+                          className="w-full px-3.5 py-2 text-left text-xs text-craft-mainText hover:bg-craft-surfaceHover flex items-center justify-between cursor-pointer"
+                        >
+                          <span>{target.name}</span>
+                          <ExternalLink className="w-3 h-3 text-craft-mutedText" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Save Toggle */}
                 <button
                   type="button"
                   onClick={handleSaveToggle}
                   disabled={isTogglingSave}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 min-h-[38px] active:scale-95 cursor-pointer border ${
+                  className={`px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 min-h-[38px] active:scale-95 cursor-pointer border ${
                     currentPrompt.is_saved
                       ? 'bg-craft-accent/15 text-craft-accent border-craft-accent/40'
                       : 'bg-craft-input hover:bg-craft-surfaceHover text-craft-mainText border-craft-cardBorder'
@@ -481,7 +723,7 @@ export default function HomePage({
                   type="button"
                   onClick={() => handleRegenerate(null, 'regenerate')}
                   disabled={isRegenerating}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium bg-craft-input hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder transition-all flex items-center gap-1.5 disabled:opacity-50 min-h-[38px] active:scale-95 cursor-pointer"
+                  className="px-3 py-2 rounded-xl text-xs font-medium bg-craft-input hover:bg-craft-surfaceHover text-craft-mainText border border-craft-cardBorder transition-all flex items-center gap-1.5 disabled:opacity-50 min-h-[38px] active:scale-95 cursor-pointer"
                   title="Try a fresh version"
                 >
                   <RotateCw className={`w-3.5 h-3.5 text-craft-primary ${isRegenerating && activeRefineLabel === 'regenerate' ? 'animate-spin' : ''}`} />
@@ -493,7 +735,7 @@ export default function HomePage({
                   <button
                     type="button"
                     onClick={() => setShowRefinePanel(!showRefinePanel)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 min-h-[38px] active:scale-95 cursor-pointer border ${
+                    className={`px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 min-h-[38px] active:scale-95 cursor-pointer border ${
                       showRefinePanel
                         ? 'bg-craft-primary/15 text-craft-highlight border-craft-primary/40'
                         : 'bg-craft-input hover:bg-craft-surfaceHover text-craft-mainText border-craft-cardBorder'
@@ -505,7 +747,7 @@ export default function HomePage({
                 )}
               </div>
 
-              {/* Quiet Secondary Icon Tools: Edit & Download */}
+              {/* Quiet Secondary Icon Tools: Edit, Share (if supported), Download */}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -525,6 +767,18 @@ export default function HomePage({
                 >
                   <Edit3 className="w-4 h-4" />
                 </button>
+
+                {supportsShare && (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="p-2 rounded-xl bg-craft-input hover:bg-craft-surfaceHover text-craft-mutedText hover:text-craft-mainText border border-craft-cardBorder transition-all min-w-[38px] min-h-[38px] flex items-center justify-center active:scale-95 cursor-pointer"
+                    title="Share prompt"
+                    aria-label="Share prompt"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
+                )}
 
                 <button
                   type="button"

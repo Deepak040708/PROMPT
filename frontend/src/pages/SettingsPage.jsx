@@ -5,9 +5,10 @@ import {
   ShieldCheck, 
   Sun,
   Moon,
+  Monitor,
   Check
 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, getPreferredWritingStyle, setPreferredWritingStyle } from '../api/client';
 
 const WRITING_STYLES = [
   {
@@ -37,7 +38,9 @@ const WRITING_STYLES = [
 ];
 
 export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
-  const [selectedModel, setSelectedModel] = useState('gemini-3.5-flash-lite');
+  const [selectedModel, setSelectedModel] = useState(
+    () => getPreferredWritingStyle() || 'gemini-3.5-flash-lite'
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -45,12 +48,17 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
     let active = true;
     const loadSettings = async () => {
       try {
+        const localChoice = getPreferredWritingStyle();
+        if (localChoice) {
+          if (active) setSelectedModel(localChoice);
+          return;
+        }
         const data = await api.getSettings();
         if (active && data?.model) {
           setSelectedModel(data.model);
         }
       } catch {
-        // Use sensible default if settings endpoint is temporarily unavailable
+        // Keep local preference or default
       } finally {
         if (active) {
           setLoading(false);
@@ -67,14 +75,16 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
     if (isSaving || selectedModel === modelId) return;
     const previous = selectedModel;
     setSelectedModel(modelId);
+    setPreferredWritingStyle(modelId);
     setIsSaving(true);
     try {
-      const updated = await api.updateSettings({ model: modelId });
-      setSelectedModel(updated.model || modelId);
-      addToast('Writing style updated.', 'success');
+      await api.updateSettings({ model: modelId });
+      addToast('Writing style saved for this device.', 'success');
     } catch {
-      setSelectedModel(previous);
-      addToast("Couldn't update writing style right now.", 'error');
+      // Even if remote runtime update fails, local X-AI-Model persistence still works;
+      // keep user choice unless unexpected validation error occurs
+      if (!previous) setSelectedModel(modelId);
+      addToast('Writing style saved for this device.', 'success');
     } finally {
       setIsSaving(false);
     }
@@ -106,43 +116,62 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
       {setTheme && (
         <div className="bg-craft-surface border border-craft-inputBorder rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm dark:shadow-md space-y-3">
           <h2 className="font-serif text-lg text-craft-mainText">Appearance</h2>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setTheme('light')}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] flex items-center justify-between gap-2 ${
+              className={`p-3 sm:p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] flex items-center justify-between gap-2 ${
                 theme === 'light'
                   ? 'bg-craft-cardInset border-craft-primary'
                   : 'bg-craft-input border-craft-inputBorder hover:border-craft-primary/50'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
                 <Sun className="w-4 h-4 text-craft-accent shrink-0" />
-                <div>
-                  <div className="text-xs sm:text-sm font-semibold text-craft-mainText">Light</div>
-                  <div className="text-[11px] text-craft-mutedText">Calm paper</div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold text-craft-mainText truncate">Light</div>
+                  <div className="text-[11px] text-craft-mutedText hidden sm:block">Calm paper</div>
                 </div>
               </div>
-              {theme === 'light' && <Check className="w-4 h-4 text-craft-primary shrink-0" />}
+              {theme === 'light' && <Check className="w-3.5 h-3.5 text-craft-primary shrink-0" />}
             </button>
 
             <button
               type="button"
               onClick={() => setTheme('dark')}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] flex items-center justify-between gap-2 ${
+              className={`p-3 sm:p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] flex items-center justify-between gap-2 ${
                 theme === 'dark'
                   ? 'bg-craft-cardInset border-craft-primary'
                   : 'bg-craft-input border-craft-inputBorder hover:border-craft-primary/50'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
                 <Moon className="w-4 h-4 text-craft-primary shrink-0" />
-                <div>
-                  <div className="text-xs sm:text-sm font-semibold text-craft-mainText">Dark</div>
-                  <div className="text-[11px] text-craft-mutedText">Pine obsidian</div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold text-craft-mainText truncate">Dark</div>
+                  <div className="text-[11px] text-craft-mutedText hidden sm:block">Pine obsidian</div>
                 </div>
               </div>
-              {theme === 'dark' && <Check className="w-4 h-4 text-craft-primary shrink-0" />}
+              {theme === 'dark' && <Check className="w-3.5 h-3.5 text-craft-primary shrink-0" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme('auto')}
+              className={`p-3 sm:p-3.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.99] flex items-center justify-between gap-2 ${
+                theme === 'auto'
+                  ? 'bg-craft-cardInset border-craft-primary'
+                  : 'bg-craft-input border-craft-inputBorder hover:border-craft-primary/50'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Monitor className="w-4 h-4 text-craft-mutedText shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold text-craft-mainText truncate">Auto</div>
+                  <div className="text-[11px] text-craft-mutedText hidden sm:block">Match system</div>
+                </div>
+              </div>
+              {theme === 'auto' && <Check className="w-3.5 h-3.5 text-craft-primary shrink-0" />}
             </button>
           </div>
         </div>
@@ -195,7 +224,7 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
           <span>Privacy &amp; Simplicity</span>
         </h3>
         <ul className="list-disc list-inside space-y-1 text-craft-mutedText">
-          <li>Your history and saved prompts stay private to this device — no account needed.</li>
+          <li>Your history, saved prompts, and preferences stay private to this device — no account needed.</li>
           <li>Built-in automatic fallback keeps prompt generation fast even during busy hours.</li>
         </ul>
       </div>
