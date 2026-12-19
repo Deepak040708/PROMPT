@@ -1,0 +1,17 @@
+{
+  "name": "PromptCraft",
+  "short_name": "PromptCraft",
+  "description": "Turn rough thoughts into clear, ready-to-use AI prompts.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

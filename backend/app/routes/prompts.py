@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Query, Header, status
+from fastapi import APIRouter, HTTPException, Query, Header, Request, status
 from ..schemas import (
     PromptGenerateRequest,
     PromptRegenerateRequest,
@@ -19,6 +19,7 @@ from ..database import (
     delete_prompt
 )
 from ..services.ai_service import generate_prompt as ai_generate, regenerate_prompt as ai_regenerate
+from ..services.rate_limit import prompt_rate_limiter, resolve_rate_limit_key
 
 router = APIRouter(prefix="/api/prompts", tags=["prompts"])
 
@@ -42,12 +43,16 @@ def format_row(row: dict) -> PromptResponse:
 @router.post("/generate", response_model=PromptResponse, status_code=status.HTTP_201_CREATED)
 async def generate(
     req: PromptGenerateRequest,
+    request: Request,
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
     x_ai_model: Optional[str] = Header(None, alias="X-AI-Model")
 ):
     idea = req.idea.strip()
     if not idea:
         raise HTTPException(status_code=400, detail="Idea cannot be empty.")
+
+    device_id = (x_device_id or req.device_id or "").strip() or None
+    prompt_rate_limiter.check(resolve_rate_limit_key(request, device_id))
 
     # Call AI service with optional generation controls
     ai_result = await ai_generate(
@@ -61,7 +66,6 @@ async def generate(
 
     # Persist in SQLite
     new_id = str(uuid.uuid4())
-    device_id = (x_device_id or req.device_id or "").strip() or None
     row = insert_prompt(
         prompt_id=new_id,
         original_idea=idea,
@@ -83,6 +87,7 @@ async def generate(
 @router.post("/regenerate", response_model=PromptResponse)
 async def regenerate(
     req: PromptRegenerateRequest,
+    request: Request,
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
     x_ai_model: Optional[str] = Header(None, alias="X-AI-Model")
 ):
@@ -96,21 +101,28 @@ async def regenerate(
 
     if req.id:
         existing_row = get_prompt_by_id(req.id, device_id=device_id)
-        if not existing_row:
+        if not existing_row and (not original_idea or not original_idea.strip()):
             raise HTTPException(status_code=404, detail="Original prompt not found.")
-        if not original_idea:
-            original_idea = existing_row["original_idea"]
-        if purpose is None:
-            purpose = existing_row.get("purpose")
-        if context is None:
-            context = existing_row.get("context")
-        if output_format is None:
-            output_format = existing_row.get("output_format")
-        if constraints is None:
-            constraints = existing_row.get("constraints")
+        if existing_row:
+            if not original_idea:
+                original_idea = existing_row["original_idea"]
+            if purpose is None:
+                purpose = existing_row.get("purpose")
+            if context is None:
+                context = existing_row.get("context")
+            if output_format is None:
+                output_format = existing_row.get("output_format")
+            if constraints is None:
+                constraints = existing_row.get("constraints")
 
     if not original_idea or not original_idea.strip():
         raise HTTPException(status_code=400, detail="Original idea is required to regenerate.")
+
+    prompt_rate_limiter.check(resolve_rate_limit_key(request, device_id))
+    current_prompt = (
+        (req.current_prompt.strip() if req.current_prompt and req.current_prompt.strip() else None)
+        or (existing_row.get("generated_prompt") if existing_row else None)
+    )
 
     ai_result = await ai_regenerate(
         idea=original_idea.strip(),
@@ -119,7 +131,8 @@ async def regenerate(
         context=context,
         output_format=output_format,
         constraints=constraints,
-        preferred_model=x_ai_model
+        preferred_model=x_ai_model,
+        current_prompt=current_prompt
     )
 
     # If an existing prompt ID was provided, we update it and preserve saved status

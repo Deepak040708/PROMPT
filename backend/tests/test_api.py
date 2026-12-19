@@ -273,3 +273,71 @@ def test_model_allowlist_and_null_clarification_cleanup():
     assert parsed_valid["clarification_question"] == "Who is the audience?"
 
 
+@pytest.mark.asyncio
+async def test_strict_device_isolation_blocks_null_scope():
+    from backend.app.database import insert_prompt, delete_prompt
+
+    insert_prompt("prompt-null-scope", "Null idea", "Null generated", is_saved=False, device_id=None)
+    transport = ASGITransport(app=app)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            r_get = await ac.get("/api/prompts/prompt-null-scope", headers={"X-Device-ID": "device-strict-check"})
+            assert r_get.status_code == 404
+            r_put = await ac.put(
+                "/api/prompts/prompt-null-scope",
+                json={"generated_prompt": "hijacked"},
+                headers={"X-Device-ID": "device-strict-check"},
+            )
+            assert r_put.status_code == 404
+            r_del = await ac.delete("/api/prompts/prompt-null-scope", headers={"X-Device-ID": "device-strict-check"})
+            assert r_del.status_code == 404
+    finally:
+        delete_prompt("prompt-null-scope")
+
+
+def test_domain_adaptive_instruction_and_context_refinement():
+    from backend.app.services.ai_service import SYSTEM_INSTRUCTION, build_prompt_payload
+
+    assert "software architect" not in SYSTEM_INSTRUCTION.lower()
+    assert "Everyday writing & communication" in SYSTEM_INSTRUCTION
+
+    payload_text = build_prompt_payload(
+        idea="Write a leave email to my manager",
+        is_regenerate=True,
+        instruction="Make it warmer",
+        current_prompt="Subject: Leave Request\nDear Manager, I need 2 days off.",
+    )
+    assert "Current Prompt Draft:\nSubject: Leave Request" in payload_text
+    assert "Refinement Instruction:\nMake it warmer" in payload_text
+
+
+@pytest.mark.asyncio
+async def test_production_settings_lockdown_and_rate_limiter(monkeypatch):
+    from backend.app.services.rate_limit import SlidingWindowRateLimiter
+    from fastapi import HTTPException
+
+    # Rate limiter test (isolated instance so shared limiter stays untouched)
+    limiter = SlidingWindowRateLimiter(max_requests=2, window_seconds=60)
+    limiter.check("client-1")
+    limiter.check("client-1")
+    with pytest.raises(HTTPException) as exc_info:
+        limiter.check("client-1")
+    assert exc_info.value.status_code == 429
+
+    # Settings lockdown when running under VERCEL=1
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("ADMIN_TOKEN", "top-secret-token")
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res_denied = await ac.post("/api/settings", json={"model": "gemini-3-flash-preview"})
+        assert res_denied.status_code == 403
+
+        res_wrong = await ac.post(
+            "/api/settings",
+            json={"model": "gemini-3-flash-preview"},
+            headers={"X-Admin-Token": "wrong"},
+        )
+        assert res_wrong.status_code == 403
+
+
+

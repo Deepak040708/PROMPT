@@ -100,7 +100,7 @@ def get_prompt_by_id(prompt_id: str, device_id: Optional[str] = None) -> Optiona
     try:
         cursor = conn.cursor()
         if device_id:
-            cursor.execute("SELECT * FROM prompts WHERE id = ? AND (device_id = ? OR device_id IS NULL)", (prompt_id, device_id))
+            cursor.execute("SELECT * FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
         else:
             cursor.execute("SELECT * FROM prompts WHERE id = ?", (prompt_id,))
         row = cursor.fetchone()
@@ -176,7 +176,7 @@ def update_prompt_text(prompt_id: str, new_prompt_text: str, device_id: Optional
             cursor = conn.cursor()
             if device_id:
                 cursor.execute(
-                    "UPDATE prompts SET generated_prompt = ?, updated_at = ? WHERE id = ? AND (device_id = ? OR device_id IS NULL)",
+                    "UPDATE prompts SET generated_prompt = ?, updated_at = ? WHERE id = ? AND device_id = ?",
                     (new_prompt_text, now, prompt_id, device_id)
                 )
             else:
@@ -195,7 +195,7 @@ def toggle_save_prompt(prompt_id: str, explicit_save: Optional[bool] = None, dev
     try:
         cursor = conn.cursor()
         if device_id:
-            cursor.execute("SELECT is_saved FROM prompts WHERE id = ? AND (device_id = ? OR device_id IS NULL)", (prompt_id, device_id))
+            cursor.execute("SELECT is_saved FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
         else:
             cursor.execute("SELECT is_saved FROM prompts WHERE id = ?", (prompt_id,))
         row = cursor.fetchone()
@@ -209,7 +209,7 @@ def toggle_save_prompt(prompt_id: str, explicit_save: Optional[bool] = None, dev
         with conn:
             if device_id:
                 conn.execute(
-                    "UPDATE prompts SET is_saved = ?, updated_at = ? WHERE id = ? AND (device_id = ? OR device_id IS NULL)",
+                    "UPDATE prompts SET is_saved = ?, updated_at = ? WHERE id = ? AND device_id = ?",
                     (1 if new_state else 0, now, prompt_id, device_id)
                 )
             else:
@@ -227,7 +227,7 @@ def delete_prompt(prompt_id: str, device_id: Optional[str] = None) -> bool:
         with conn:
             cursor = conn.cursor()
             if device_id:
-                cursor.execute("DELETE FROM prompts WHERE id = ? AND (device_id = ? OR device_id IS NULL)", (prompt_id, device_id))
+                cursor.execute("DELETE FROM prompts WHERE id = ? AND device_id = ?", (prompt_id, device_id))
             else:
                 cursor.execute("DELETE FROM prompts WHERE id = ?", (prompt_id,))
             return cursor.rowcount > 0

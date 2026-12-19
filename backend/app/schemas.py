@@ -13,6 +13,7 @@ class PromptRegenerateRequest(BaseModel):
     id: Optional[str] = Field(None, description="ID of existing prompt to regenerate")
     original_idea: Optional[str] = Field(None, description="Original idea if ID is not provided")
     instruction: Optional[str] = Field(None, max_length=2000, description="Optional variation instructions")
+    current_prompt: Optional[str] = Field(None, max_length=50000, description="Current prompt text to refine when modifying")
     purpose: Optional[str] = Field(None, max_length=1000, description="Optional purpose of the prompt")
     context: Optional[str] = Field(None, max_length=5000, description="Optional additional context or requirements")
     output_format: Optional[str] = Field(None, max_length=1000, description="Optional desired output format")

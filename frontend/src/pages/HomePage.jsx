@@ -104,6 +104,32 @@ function readSavedDraft() {
   }
 }
 
+const PLACEHOLDER_REGEX = /\[([A-Za-z][^[\]\n]{0,44})\](?!\()/g;
+
+function extractPlaceholders(text) {
+  if (!text) return [];
+  const seen = new Set();
+  const list = [];
+  for (const match of text.matchAll(PLACEHOLDER_REGEX)) {
+    const label = match[1].trim();
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      list.push(label);
+      if (list.length >= 12) break;
+    }
+  }
+  return list;
+}
+
+function applyPlaceholderValues(text, values) {
+  if (!text || !values) return text;
+  return text.replace(PLACEHOLDER_REGEX, (full, inner) => {
+    const key = inner.trim();
+    const val = values[key];
+    return val && val.trim() ? val.trim() : full;
+  });
+}
+
 function saveDraftToStorage(value) {
   if (typeof window === 'undefined') return;
   try {
@@ -138,6 +164,7 @@ export default function HomePage({
   const [isTogglingSave, setIsTogglingSave] = useState(false);
   const [copied, setCopied] = useState(false);
   const [openMenuVisible, setOpenMenuVisible] = useState(false);
+  const [placeholderState, setPlaceholderState] = useState({ promptKey: '', open: false, values: {} });
 
   // Non-destructive version history for iterations on the active prompt
   const [versionStack, setVersionStack] = useState({
@@ -216,7 +243,7 @@ export default function HomePage({
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
+    recognition.lang = (typeof navigator !== 'undefined' && navigator.language) ? navigator.language : 'en-US';
     recognition.interimResults = false;
     recognition.continuous = false;
 
@@ -283,7 +310,9 @@ export default function HomePage({
       const result = await api.regeneratePrompt(
         currentPrompt.id,
         currentPrompt.original_idea,
-        instruction
+        instruction,
+        {},
+        currentPrompt.generated_prompt
       );
       setVersionStack((prev) => {
         const baseItems =
@@ -338,7 +367,7 @@ export default function HomePage({
 
   const handleCopy = async () => {
     if (!currentPrompt) return;
-    const textToCopy = isEditing ? editText : currentPrompt.generated_prompt;
+    const textToCopy = isEditing ? editText : resolvedPromptText;
     const success = await copyTextToClipboard(textToCopy);
     if (success) {
       setCopied(true);
@@ -352,7 +381,7 @@ export default function HomePage({
   const handleOpenInAI = async (target) => {
     if (!currentPrompt) return;
     setOpenMenuVisible(false);
-    const textToSend = isEditing ? editText : currentPrompt.generated_prompt;
+    const textToSend = isEditing ? editText : resolvedPromptText;
     await copyTextToClipboard(textToSend);
 
     const candidateUrl = target.buildUrl(textToSend);
@@ -367,7 +396,7 @@ export default function HomePage({
 
   const handleShare = async () => {
     if (!currentPrompt || !supportsShare) return;
-    const textToShare = isEditing ? editText : currentPrompt.generated_prompt;
+    const textToShare = isEditing ? editText : resolvedPromptText;
     try {
       await navigator.share({
         title: 'PromptCraft Prompt',
@@ -384,7 +413,7 @@ export default function HomePage({
     if (!currentPrompt) return;
     const promptSnapshot = isEditing
       ? { ...currentPrompt, generated_prompt: editText }
-      : currentPrompt;
+      : { ...currentPrompt, generated_prompt: resolvedPromptText };
     downloadPromptAsMarkdown(promptSnapshot);
     addToast('Downloaded as a Markdown file.', 'success');
   };
@@ -428,8 +457,36 @@ export default function HomePage({
     }
   };
 
-  const promptWordCount = currentPrompt?.generated_prompt
-    ? currentPrompt.generated_prompt.trim().split(/\s+/).length
+  const rawGeneratedPrompt = currentPrompt?.generated_prompt || '';
+  const promptKey = currentPrompt ? `${currentPrompt.id}:${rawGeneratedPrompt}` : '';
+  const activePlaceholderValues =
+    placeholderState.promptKey === promptKey ? placeholderState.values : {};
+  const showBlankFiller = placeholderState.promptKey === promptKey && placeholderState.open;
+
+  const detectedPlaceholders = extractPlaceholders(rawGeneratedPrompt);
+  const resolvedPromptText = applyPlaceholderValues(rawGeneratedPrompt, activePlaceholderValues);
+
+  const toggleBlankFiller = () => {
+    setPlaceholderState((prev) => ({
+      promptKey,
+      open: prev.promptKey === promptKey ? !prev.open : true,
+      values: prev.promptKey === promptKey ? prev.values : {}
+    }));
+  };
+
+  const updatePlaceholderValue = (label, value) => {
+    setPlaceholderState((prev) => {
+      const baseValues = prev.promptKey === promptKey ? prev.values : {};
+      return {
+        promptKey,
+        open: true,
+        values: { ...baseValues, [label]: value }
+      };
+    });
+  };
+
+  const promptWordCount = resolvedPromptText
+    ? resolvedPromptText.trim().split(/\s+/).length
     : 0;
 
   const clarificationText =
@@ -753,7 +810,7 @@ export default function HomePage({
                   type="button"
                   onClick={() => {
                     if (!isEditing) {
-                      setEditText(currentPrompt.generated_prompt);
+                      setEditText(resolvedPromptText);
                     }
                     setIsEditing(!isEditing);
                   }}
@@ -829,6 +886,54 @@ export default function HomePage({
               </div>
             )}
 
+            {/* Collapsible Placeholder Filler Strip (Only when [brackets] exist) */}
+            {detectedPlaceholders.length > 0 && !isEditing && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleBlankFiller}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-craft-surface hover:bg-craft-surfaceHover border border-craft-cardBorder text-xs font-medium text-craft-mutedText hover:text-craft-mainText transition-colors cursor-pointer"
+                  >
+                    <span>
+                      {showBlankFiller
+                        ? 'Hide blanks'
+                        : `Fill in ${detectedPlaceholders.length} blank${detectedPlaceholders.length === 1 ? '' : 's'}`}
+                    </span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showBlankFiller ? 'rotate-180' : ''}`} />
+                  </button>
+                  {Object.values(activePlaceholderValues).some((v) => v && v.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => setPlaceholderState({ promptKey, open: showBlankFiller, values: {} })}
+                      className="text-xs text-craft-mutedText hover:text-craft-mainText transition-colors cursor-pointer"
+                    >
+                      Reset blanks
+                    </button>
+                  )}
+                </div>
+
+                {showBlankFiller && (
+                  <div className="p-3 bg-craft-input rounded-xl border border-craft-inputBorder grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-fade-in">
+                    {detectedPlaceholders.map((label) => (
+                      <label key={label} className="block space-y-1">
+                        <span className="block text-[11px] font-medium text-craft-mutedText truncate">
+                          {label}
+                        </span>
+                        <input
+                          type="text"
+                          value={activePlaceholderValues[label] || ''}
+                          onChange={(e) => updatePlaceholderValue(label, e.target.value)}
+                          placeholder={`Enter ${label}...`}
+                          className="w-full px-3 py-1.5 bg-craft-surface border border-craft-inputBorder rounded-lg text-sm sm:text-xs text-craft-mainText placeholder:text-craft-mutedText/50 focus:outline-none focus:border-craft-primary"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Prompt Content Area */}
             {isEditing ? (
               <div className="space-y-3">
@@ -842,7 +947,7 @@ export default function HomePage({
                   <button
                     type="button"
                     onClick={() => {
-                      setEditText(currentPrompt.generated_prompt);
+                      setEditText(resolvedPromptText);
                       setIsEditing(false);
                     }}
                     disabled={isSavingEdit}
@@ -863,7 +968,7 @@ export default function HomePage({
               </div>
             ) : (
               <div className="p-4 sm:p-5 bg-craft-cardInset rounded-xl sm:rounded-2xl border border-craft-cardBorder/60 text-craft-promptText font-sans text-sm sm:text-[15px] leading-7 whitespace-pre-wrap selection:bg-craft-primary/30 selection:text-craft-highlight select-text overflow-x-auto break-words">
-                {currentPrompt.generated_prompt}
+                {resolvedPromptText}
               </div>
             )}
           </div>

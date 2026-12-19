@@ -7,8 +7,42 @@ import SavedPage from './pages/SavedPage';
 import SettingsPage from './pages/SettingsPage';
 import { api } from './api/client';
 
+const TAB_HASHES = {
+  home: '#create',
+  history: '#history',
+  saved: '#saved',
+  settings: '#preferences',
+};
+
+function getTabFromHash() {
+  if (typeof window === 'undefined') return 'home';
+  const hash = window.location.hash.toLowerCase();
+  if (hash === '#history') return 'history';
+  if (hash === '#saved') return 'saved';
+  if (hash === '#preferences' || hash === '#settings') return 'settings';
+  return 'home';
+}
+
 export default function App() {
-  const [currentTab, setCurrentTab] = useState('home');
+  const [currentTab, setCurrentTab] = useState(getTabFromHash);
+
+  const navigateTab = useCallback((nextTab) => {
+    const normalized = TAB_HASHES[nextTab] ? nextTab : 'home';
+    const targetHash = TAB_HASHES[normalized];
+    if (typeof window !== 'undefined' && window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+    setCurrentTab(normalized);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onHashChange = () => {
+      setCurrentTab(getTabFromHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [currentPrompt, setCurrentPrompt] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
   const [toasts, setToasts] = useState([]);
@@ -105,7 +139,7 @@ export default function App() {
 
   const handleSelectPromptForHome = (prompt) => {
     setCurrentPrompt(prompt);
-    setCurrentTab('home');
+    navigateTab('home');
     window.scrollTo({ top: 300, behavior: 'smooth' });
   };
 
@@ -114,7 +148,7 @@ export default function App() {
       {/* Top Navbar */}
       <Navbar
         currentTab={currentTab}
-        setCurrentTab={setCurrentTab}
+        setCurrentTab={navigateTab}
         savedCount={savedCount}
         theme={resolvedTheme}
         toggleTheme={toggleTheme}
@@ -137,7 +171,7 @@ export default function App() {
             onPromptUpdated={handlePromptUpdated}
             onPromptDeleted={handlePromptDeleted}
             addToast={addToast}
-            navigateToTab={setCurrentTab}
+            navigateToTab={navigateTab}
           />
         )}
 
@@ -147,7 +181,7 @@ export default function App() {
             onPromptUpdated={handlePromptUpdated}
             onPromptDeleted={handlePromptDeleted}
             addToast={addToast}
-            navigateToTab={setCurrentTab}
+            navigateToTab={navigateTab}
           />
         )}
 

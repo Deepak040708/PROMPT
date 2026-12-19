@@ -18,8 +18,30 @@ async def get_settings():
         fallback_models=FALLBACK_MODELS
     )
 
+import hmac
+import os
+from typing import Optional
+from fastapi import Header, HTTPException
+
+
+def _ensure_settings_mutation_allowed(admin_token: Optional[str]) -> None:
+    """Block unauthenticated server-wide settings overwrites on Vercel production."""
+    if not os.getenv("VERCEL"):
+        return
+    configured_secret = os.getenv("ADMIN_TOKEN", "").strip()
+    if not configured_secret or not admin_token or not hmac.compare_digest(admin_token.strip(), configured_secret):
+        raise HTTPException(
+            status_code=403,
+            detail="Shared server settings cannot be modified publicly in production.",
+        )
+
+
 @router.post("", response_model=SettingsResponse)
-async def update_settings(req: SettingsUpdateRequest):
+async def update_settings(
+    req: SettingsUpdateRequest,
+    x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token"),
+):
+    _ensure_settings_mutation_allowed(x_admin_token)
     if req.api_key is not None:
         settings.update_runtime(api_key=req.api_key)
     if req.model is not None:

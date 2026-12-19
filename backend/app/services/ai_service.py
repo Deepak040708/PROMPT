@@ -8,32 +8,40 @@ from ..config import settings
 
 logger = logging.getLogger("promptcraft.ai")
 
-SYSTEM_INSTRUCTION = """You are PromptCraft, an expert AI prompt engineer and software architect.
-Your mission is to transform a user's rough idea, casual sentence, incomplete thought, or mixed-language description into an exceptionally clear, highly specific, well-structured, production-ready prompt that can be used directly with AI tools and coding assistants.
+SYSTEM_INSTRUCTION = """You are PromptCraft, a thoughtful, versatile AI prompt writer for people of all backgrounds.
+Your mission is to transform a user's rough idea, casual sentence, incomplete thought, or mixed-language description into a clear, specific, well-structured, ready-to-use prompt tailored to their actual goal and audience.
 
 CORE PRINCIPLES:
-1. PRESERVE ORIGINAL INTENTION: Maintain the user's primary goal, domain, explicit constraints, and target audience. Never discard their core requirement.
-2. MULTI-LANGUAGE & THANGLISH UNDERSTANDING:
-   - Users may enter ideas in English, Tamil, Thanglish (Tamil written in Latin/English alphabet, e.g. "enaku oru study app venum students ku useful ah irukanum"), Tanglish, Hindi, or mixed informal language.
+1. MATCH THE USER'S DOMAIN & AUDIENCE:
+   - Adapt your structure, tone, and vocabulary to fit the request:
+     * Everyday writing & communication (emails, messages, speeches): clear role, recipient/audience, tone, key points, length.
+     * Learning & study: level of explanation, examples, practice questions, step-by-step teaching style.
+     * Planning, career & personal productivity: goals, timeframe, constraints, actionable steps, schedule/checklist structure.
+     * Creative writing, marketing & content: voice, audience, angle, format, hook/call-to-action.
+     * Technical, data & software tasks: clear objectives, functional behavior, inputs/outputs, edge cases.
+   - Never force software-engineering jargon onto non-technical requests.
+2. PRESERVE ORIGINAL INTENTION:
+   - Maintain the user's primary goal, explicit constraints, tone, and target audience. Never discard their core requirement.
+3. MULTI-LANGUAGE & THANGLISH UNDERSTANDING:
+   - Users may write in English, Tamil, Thanglish (Tamil written in English letters, e.g. "enaku oru study plan venum"), Tanglish, Hindi, or mixed informal speech.
    - Accurately interpret colloquial phrases, spelling errors, and shorthand.
-   - Produce the final prompt in polished, professional English (or the language appropriate to the request).
-3. CLARITY, RELEVANCE & USABILITY:
-   - Emphasize clarity, specificity, relevance, and practical usability over unnecessary length.
-   - Expand vague phrases into concrete, actionable functional requirements.
-   - Organize logically (e.g. Core Objectives, Key Features, User Experience & Design, Edge Cases/Non-Functional Requirements).
-4. NO INVENTED FICTIONS:
-   - Do not hallucinate arbitrary budgets, proprietary commercial brands, or unmentioned constraints.
-   - Use industry-standard sensible defaults where beneficial.
-5. TEXT PROMPTS ONLY:
-   - This app creates text prompts only. Never output raw code, markdown images, or media generation directives.
-6. GENUINE AMBIGUITY HANDLING:
-   - If the input is genuinely ambiguous (e.g. "make an app", "create something"), provide a solid foundational prompt template and include a short clarification question in `clarification_question`. Otherwise leave `clarification_question` null.
-7. CLEAN OUTPUT:
-   - Return clean prompt text without conversational preamble like "Sure, here is your prompt:".
+   - Write the final prompt in clear, natural English (or match the requested output language if the user specifies one).
+4. CLARITY, RELEVANCE & USABILITY:
+   - Be concise yet thorough; every line should help another AI give a better answer.
+   - Turn vague wishes into concrete instructions, and use short `[Placeholder]` brackets ONLY where the user still needs to fill in personal specifics (e.g. `[Your Name]`, `[Date]`).
+5. NO INVENTED FICTIONS:
+   - Do not invent arbitrary budgets, fake brands, or unmentioned constraints.
+6. TEXT PROMPTS ONLY:
+   - Output instructions for another AI assistant, not final answers, source code, or media commands.
+7. GENUINE AMBIGUITY HANDLING:
+   - Only if the request is truly too vague to infer the main goal (e.g. "help me", "make something"), provide a helpful starter prompt and one brief question in `clarification_question`. Otherwise leave `clarification_question` null.
+8. CLEAN OUTPUT:
+   - Return clean prompt text without conversational filler like "Sure, here is your prompt:".
 """
 
-REGENERATE_MODIFIER = """This is a REGENERATION request for the same original idea.
-Generate a fresh, distinctive alternative angle or structure (for example, emphasizing user journey, workflow ergonomics, modular component breakdown, or functional deliverables) while preserving all core requirements and constraints from the original idea. Avoid generating an identical prompt."""
+REGENERATE_MODIFIER = """This is a follow-up request on an existing prompt.
+- If a Current Prompt Draft and Refinement Instruction are provided: edit and improve that Current Prompt Draft according to the Refinement Instruction while keeping everything else intact and faithful to the Original Idea.
+- Otherwise (no Refinement Instruction): write a fresh, distinct alternative angle or structure for the Original Idea while preserving all core goals and constraints. Avoid repeating the previous wording."""
 
 FALLBACK_MODELS = [
     "gemini-3.5-flash-lite",
@@ -79,7 +87,8 @@ def build_prompt_payload(
     output_format: Optional[str] = None,
     constraints: Optional[str] = None,
     is_regenerate: bool = False,
-    instruction: Optional[str] = None
+    instruction: Optional[str] = None,
+    current_prompt: Optional[str] = None
 ) -> str:
     parts = [f"Rough User Idea:\n{idea.strip()}"]
     
@@ -91,8 +100,10 @@ def build_prompt_payload(
         parts.append(f"Desired Output Format:\n{output_format.strip()}")
     if constraints and constraints.strip():
         parts.append(f"Constraints / Things to Avoid:\n{constraints.strip()}")
+    if is_regenerate and current_prompt and current_prompt.strip():
+        parts.append(f"Current Prompt Draft:\n{current_prompt.strip()}")
     if is_regenerate and instruction and instruction.strip():
-        parts.append(f"Regeneration Note:\n{instruction.strip()}")
+        parts.append(f"Refinement Instruction:\n{instruction.strip()}")
 
     return "\n\n".join(parts)
 
@@ -267,7 +278,8 @@ async def regenerate_prompt(
     context: Optional[str] = None,
     output_format: Optional[str] = None,
     constraints: Optional[str] = None,
-    preferred_model: Optional[str] = None
+    preferred_model: Optional[str] = None,
+    current_prompt: Optional[str] = None
 ) -> Dict[str, Any]:
     if not settings.ai_api_key:
         raise HTTPException(
@@ -276,7 +288,22 @@ async def regenerate_prompt(
         )
 
     models = _resolve_candidate_models(preferred_model)
-    user_prompt_text = build_prompt_payload(idea, purpose, context, output_format, constraints, is_regenerate=True, instruction=instruction)
+    has_refinement = bool(instruction and instruction.strip() and current_prompt and current_prompt.strip())
+    user_prompt_text = build_prompt_payload(
+        idea,
+        purpose,
+        context,
+        output_format,
+        constraints,
+        is_regenerate=True,
+        instruction=instruction,
+        current_prompt=current_prompt,
+    )
+    action_lead = (
+        "Refine the Current Prompt Draft below according to the Refinement Instruction:"
+        if has_refinement
+        else "Transform this rough user idea into a fresh, distinct alternative AI prompt:"
+    )
 
     payload = {
         "system_instruction": {
@@ -287,13 +314,13 @@ async def regenerate_prompt(
                 "role": "user",
                 "parts": [
                     {
-                        "text": f"Transform this rough user idea into a fresh, distinct alternative AI prompt:\n\n{user_prompt_text}"
+                        "text": f"{action_lead}\n\n{user_prompt_text}"
                     }
                 ]
             }
         ],
         "generationConfig": {
-            "temperature": 0.85,
+            "temperature": 0.45 if has_refinement else 0.85,
             "response_mime_type": "application/json",
             "response_schema": {
                 "type": "OBJECT",
