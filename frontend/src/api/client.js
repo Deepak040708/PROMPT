@@ -106,6 +106,27 @@ function getCacheKey() {
   return `promptcraft_prompts_cache_${getDeviceId()}`;
 }
 
+function getClearedAtKey() {
+  return `promptcraft_cleared_at_${getDeviceId()}`;
+}
+
+function readClearedAt() {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = localStorage.getItem(getClearedAtKey());
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function isBeforeClearedCutoff(item, clearedAtMs) {
+  if (!clearedAtMs || !item) return false;
+  const ts = new Date(item.updated_at || item.created_at || 0).getTime();
+  return Number.isFinite(ts) && ts > 0 && ts <= clearedAtMs;
+}
+
 function readPromptCache() {
   if (typeof window === 'undefined') return [];
   try {
@@ -171,12 +192,15 @@ function matchesSearchAndSaved(prompt, search, savedOnly) {
 }
 
 function mergePromptsWithCache(backendPrompts, { search = '', savedOnly = false, limit = 50, offset = 0 } = {}) {
+  const clearedAtMs = readClearedAt();
   const byId = new Map();
   for (const item of readPromptCache()) {
-    if (item && item.id) byId.set(item.id, item);
+    if (item && item.id && !isBeforeClearedCutoff(item, clearedAtMs)) {
+      byId.set(item.id, item);
+    }
   }
   for (const item of backendPrompts) {
-    if (!item || !item.id) continue;
+    if (!item || !item.id || isBeforeClearedCutoff(item, clearedAtMs)) continue;
     const cached = byId.get(item.id);
     if (!cached || new Date(item.updated_at || 0).getTime() >= new Date(cached.updated_at || 0).getTime()) {
       byId.set(item.id, item);
@@ -385,6 +409,7 @@ export const api = {
       );
     }
     try {
+      localStorage.setItem(getClearedAtKey(), String(Date.now()));
       localStorage.removeItem(getCacheKey());
       localStorage.removeItem('promptcraft_draft_idea');
     } catch {
