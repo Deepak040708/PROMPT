@@ -366,6 +366,33 @@ export const api = {
     }
   },
 
+  clearAllPrompts: async () => {
+    const cachedIds = readPromptCache().map((p) => p.id).filter(Boolean);
+    let backendIds = [];
+    try {
+      const data = await request(`/prompts/history?limit=200&offset=0&device_id=${encodeURIComponent(getDeviceId())}`);
+      backendIds = (data.prompts || []).map((p) => p.id).filter(Boolean);
+    } catch {
+      // Ignore network errors when wiping local cache
+    }
+    const allIds = Array.from(new Set([...cachedIds, ...backendIds]));
+    if (allIds.length > 0) {
+      const params = new URLSearchParams({ device_id: getDeviceId() });
+      await Promise.allSettled(
+        allIds.map((id) =>
+          request(`/prompts/${id}?${params.toString()}`, { method: 'DELETE' })
+        )
+      );
+    }
+    try {
+      localStorage.removeItem(getCacheKey());
+      localStorage.removeItem('promptcraft_draft_idea');
+    } catch {
+      // Ignore storage restrictions
+    }
+    return { cleared: allIds.length };
+  },
+
   // Settings & Health
   getSettings: () => request('/settings'),
 

@@ -6,7 +6,8 @@ import {
   Sun,
   Moon,
   Monitor,
-  Check
+  Check,
+  Trash2
 } from 'lucide-react';
 import { api, getPreferredWritingStyle, setPreferredWritingStyle } from '../api/client';
 
@@ -28,11 +29,13 @@ const WRITING_STYLES = [
   }
 ];
 
-export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
+export default function SettingsPage({ addToast, theme = 'light', setTheme, onHistoryCleared }) {
   const [selectedModel, setSelectedModel] = useState(
     () => getPreferredWritingStyle() || 'gemini-3.5-flash-lite'
   );
   const [loading, setLoading] = useState(() => !getPreferredWritingStyle());
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -66,6 +69,21 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
     setSelectedModel(modelId);
     setPreferredWritingStyle(modelId);
     addToast('Writing style saved for this device.', 'success');
+  };
+
+  const handleClearHistory = async () => {
+    if (isClearing) return;
+    setIsClearing(true);
+    try {
+      await api.clearAllPrompts();
+      setConfirmClear(false);
+      if (onHistoryCleared) onHistoryCleared();
+      addToast('Cleared all prompts from this device.', 'success');
+    } catch {
+      addToast("Couldn't clear history right now. Please try again.", 'error');
+    } finally {
+      setIsClearing(false);
+    }
   };
 
   if (loading) {
@@ -197,6 +215,41 @@ export default function SettingsPage({ addToast, theme = 'light', setTheme }) {
           <li>Your history, saved prompts, and preferences stay private to this device.</li>
           <li>No account needed — open PromptCraft and start writing right away.</li>
         </ul>
+
+        <div className="pt-2 border-t border-craft-inputBorder/70 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-craft-mutedText">
+            Want a fresh start? Remove all saved and recent prompts from this device.
+          </span>
+          {!confirmClear ? (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="px-3 py-1.5 rounded-xl border border-craft-cardBorder bg-craft-input hover:bg-rose-500/10 hover:border-rose-500/40 text-xs font-medium text-craft-mainText hover:text-rose-600 dark:hover:text-rose-400 transition-all inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear all history</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isClearing}
+                onClick={() => setConfirmClear(false)}
+                className="px-3 py-1.5 rounded-xl border border-craft-cardBorder bg-craft-input hover:bg-craft-surfaceHover text-xs font-medium text-craft-mutedText cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isClearing}
+                onClick={handleClearHistory}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {isClearing ? 'Clearing...' : 'Yes, clear everything'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

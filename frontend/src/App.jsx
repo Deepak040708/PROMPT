@@ -44,6 +44,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
   const [currentPrompt, setCurrentPrompt] = useState(null);
+  const [versionStack, setVersionStack] = useState({
+    promptId: null,
+    items: [],
+    index: 0
+  });
   const [savedCount, setSavedCount] = useState(0);
   const [toasts, setToasts] = useState([]);
   const [theme, setTheme] = useState(() => {
@@ -133,12 +138,26 @@ export default function App() {
   const handlePromptDeleted = (deletedId) => {
     if (currentPrompt?.id === deletedId) {
       setCurrentPrompt(null);
+      setVersionStack({ promptId: null, items: [], index: 0 });
     }
     api.getSaved('', 1, 0).then((data) => setSavedCount(data.total || 0)).catch(() => {});
   };
 
+  const handleHistoryCleared = () => {
+    setCurrentPrompt(null);
+    setVersionStack({ promptId: null, items: [], index: 0 });
+    setSavedCount(0);
+  };
+
   const handleSelectPromptForHome = (prompt) => {
     setCurrentPrompt(prompt);
+    if (versionStack.promptId !== prompt?.id) {
+      setVersionStack({
+        promptId: prompt?.id || null,
+        items: prompt ? [prompt] : [],
+        index: 0
+      });
+    }
     navigateTab('home');
     window.scrollTo({ top: 300, behavior: 'smooth' });
   };
@@ -162,6 +181,8 @@ export default function App() {
             setCurrentPrompt={setCurrentPrompt}
             onPromptUpdated={handlePromptUpdated}
             addToast={addToast}
+            versionStack={versionStack}
+            setVersionStack={setVersionStack}
           />
         )}
 
@@ -186,7 +207,12 @@ export default function App() {
         )}
 
         {currentTab === 'settings' && (
-          <SettingsPage addToast={addToast} theme={theme} setTheme={setTheme} />
+          <SettingsPage
+            addToast={addToast}
+            theme={theme}
+            setTheme={setTheme}
+            onHistoryCleared={handleHistoryCleared}
+          />
         )}
       </main>
 

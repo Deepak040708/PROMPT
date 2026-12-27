@@ -148,7 +148,9 @@ export default function HomePage({
   currentPrompt,
   setCurrentPrompt,
   onPromptUpdated,
-  addToast
+  addToast,
+  versionStack,
+  setVersionStack
 }) {
   const [idea, setIdea] = useState(() => currentPrompt?.original_idea || readSavedDraft());
 
@@ -167,13 +169,6 @@ export default function HomePage({
   const [openMenuVisible, setOpenMenuVisible] = useState(false);
   const [moreMenuVisible, setMoreMenuVisible] = useState(false);
   const [placeholderState, setPlaceholderState] = useState({ promptKey: '', open: false, values: {} });
-
-  // Non-destructive version history for iterations on the active prompt
-  const [versionStack, setVersionStack] = useState({
-    promptId: currentPrompt?.id || null,
-    items: currentPrompt ? [currentPrompt] : [],
-    index: 0
-  });
 
   // Optional Voice Input (Web Speech API)
   const [isListening, setIsListening] = useState(false);
@@ -476,9 +471,13 @@ export default function HomePage({
   const resolvedPromptText = applyPlaceholderValues(rawGeneratedPrompt, activePlaceholderValues);
 
   const toggleBlankFiller = () => {
+    const nextOpen = placeholderState.promptKey === promptKey ? !placeholderState.open : true;
+    if (nextOpen) {
+      setShowRefinePanel(false);
+    }
     setPlaceholderState((prev) => ({
       promptKey,
-      open: prev.promptKey === promptKey ? !prev.open : true,
+      open: nextOpen,
       values: prev.promptKey === promptKey ? prev.values : {}
     }));
   };
@@ -753,7 +752,7 @@ export default function HomePage({
                   </button>
 
                   {openMenuVisible && (
-                    <div className="absolute left-0 mt-1.5 w-44 bg-craft-surface border border-craft-cardBorder rounded-xl shadow-lg py-1.5 z-30 animate-fade-in">
+                    <div className="absolute left-0 mt-1.5 w-44 bg-white dark:bg-[#1E2626] border border-craft-cardBorder rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 py-1.5 z-50 animate-fade-in">
                       {AI_TARGETS.map((target) => (
                         <button
                           key={target.id}
@@ -788,7 +787,13 @@ export default function HomePage({
                 {!isEditing && (
                   <button
                     type="button"
-                    onClick={() => setShowRefinePanel(!showRefinePanel)}
+                    onClick={() => {
+                      const nextOpen = !showRefinePanel;
+                      if (nextOpen && showBlankFiller) {
+                        setPlaceholderState((prev) => ({ ...prev, open: false }));
+                      }
+                      setShowRefinePanel(nextOpen);
+                    }}
                     className={`px-3 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 min-h-[38px] active:scale-95 cursor-pointer border ${
                       showRefinePanel
                         ? 'bg-craft-primary/15 text-craft-highlight border-craft-primary/40'
@@ -818,7 +823,7 @@ export default function HomePage({
                 </button>
 
                 {moreMenuVisible && (
-                  <div className="absolute right-0 mt-1.5 w-48 bg-craft-surface border border-craft-cardBorder rounded-xl shadow-lg py-1.5 z-30 animate-fade-in">
+                  <div className="absolute right-0 mt-1.5 w-48 bg-white dark:bg-[#1E2626] border border-craft-cardBorder rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 py-1.5 z-50 animate-fade-in">
                     <button
                       type="button"
                       disabled={isRegenerating}

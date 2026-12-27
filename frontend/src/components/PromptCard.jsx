@@ -34,11 +34,13 @@ export default function PromptCard({
   const [editText, setEditText] = useState(prompt.generated_prompt);
   const [copied, setCopied] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isTruncated, setIsTruncated] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isTogglingSave, setIsTogglingSave] = useState(false);
   const menuRef = useRef(null);
+  const previewRef = useRef(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -121,10 +123,26 @@ export default function PromptCard({
     if (addToast) addToast('Downloaded as a Markdown file.', 'success');
   };
 
+  useEffect(() => {
+    if (isEditing || isExpanded) return undefined;
+    const el = previewRef.current;
+    if (!el) return undefined;
+
+    const measure = () => {
+      setIsTruncated(el.scrollHeight > el.clientHeight + 2);
+    };
+    measure();
+
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [prompt.generated_prompt, isEditing, isExpanded]);
+
   const wordCount = prompt.generated_prompt
     ? prompt.generated_prompt.trim().split(/\s+/).length
     : 0;
-  const isLongPrompt = prompt.generated_prompt && (prompt.generated_prompt.length > 260 || prompt.generated_prompt.split('\n').length > 4);
+  const showExpandToggle = isTruncated || isExpanded;
   const clarificationText =
     prompt.clarification_question &&
     prompt.clarification_question.trim().toLowerCase() !== 'null'
@@ -314,14 +332,15 @@ export default function PromptCard({
       ) : (
         <div>
           <div
+            ref={previewRef}
             className={`p-3.5 bg-craft-cardInset rounded-xl border border-craft-cardBorder/80 text-sm font-sans text-craft-promptText leading-relaxed whitespace-pre-wrap selection:bg-craft-primary/30 selection:text-craft-highlight break-words overflow-x-auto ${
-              !isExpanded && isLongPrompt ? 'line-clamp-4' : ''
+              !isExpanded ? 'line-clamp-4' : ''
             }`}
           >
             {prompt.generated_prompt}
           </div>
 
-          {isLongPrompt && (
+          {showExpandToggle && (
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
